@@ -22,6 +22,27 @@ describe('DatabaseService configuration and cleanup', () => {
     }
   });
 
+  it('disables prepared statements only for the transaction pooler port', async () => {
+    const pooler = new DatabaseService(
+      new ConfigService<Environment, true>({
+        DATABASE_URL: 'postgresql://pooler.example.test:6543/postgres',
+      }),
+    );
+    const session = new DatabaseService(
+      new ConfigService<Environment, true>({
+        DATABASE_URL: 'postgresql://pooler.example.test:5432/postgres',
+      }),
+    );
+
+    try {
+      expect(pooler.db.$client.options.prepare).toBe(false);
+      expect(session.db.$client.options.prepare).toBe(true);
+    } finally {
+      await pooler.onModuleDestroy();
+      await session.onModuleDestroy();
+    }
+  });
+
   it('rejects missing database configuration', () => {
     const config = new ConfigService<Environment, true>();
     const get = jest.spyOn(config, 'get').mockReturnValue(undefined);

@@ -5,7 +5,7 @@ import {
     useGetSellerProductsQuery,
     useGetSellerQuery,
 } from "@/shared/api/baseApi";
-import Card from "./Card";
+import ProductTile from "./ProductTile";
 import Skeleton from "./Skeleton";
 
 const sellerPageSize = 12;
@@ -47,11 +47,21 @@ export default function Seller({ sellerId }: SellerProps) {
             )}
             {sellerQuery.data && (
                 <>
-                    <h1 id="seller-heading">{sellerQuery.data.storeName}</h1>
+                    <h1
+                        id="seller-heading"
+                        className="text-[clamp(2.5rem,6vw,4.5rem)] leading-none tracking-[-0.04em]"
+                    >
+                        {sellerQuery.data.storeName}
+                    </h1>
                     {sellerQuery.data.description && (
-                        <p>{sellerQuery.data.description}</p>
+                        <p className="mt-4 max-w-2xl text-lg text-store-muted">
+                            {sellerQuery.data.description}
+                        </p>
                     )}
-                    <section aria-labelledby="seller-products-heading">
+                    <section
+                        className="mt-10"
+                        aria-labelledby="seller-products-heading"
+                    >
                         <h2 id="seller-products-heading">Products</h2>
                         {productsQuery.isLoading ? (
                             <Skeleton label="seller products" />
@@ -71,16 +81,23 @@ export default function Seller({ sellerId }: SellerProps) {
                             <p>This seller has no products yet.</p>
                         )}
                         {products && products.length > 0 && (
-                            <ul className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-                                {products.map((product) => (
+                            <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
+                                {products.map((product, index) => (
                                     <li className="min-w-0" key={product.id}>
-                                        <Card product={product} />
+                                        <ProductTile
+                                            product={product}
+                                            imageLoading={index < 4}
+                                            imagePriority={index === 0}
+                                        />
                                     </li>
                                 ))}
                             </ul>
                         )}
                         {(page > 1 || products?.length === sellerPageSize) && (
-                            <nav aria-label="Seller product pages">
+                            <nav
+                                className="mt-10 flex items-center justify-center gap-4"
+                                aria-label="Seller product pages"
+                            >
                                 <button
                                     type="button"
                                     disabled={

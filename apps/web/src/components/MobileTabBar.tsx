@@ -42,7 +42,7 @@ export default function MobileTabBar() {
     return (
         <nav
             aria-label="Quick navigation"
-            className="fixed inset-x-0 bottom-0 z-30 border-t border-store-border bg-store-surface pb-[env(safe-area-inset-bottom)] sm:hidden"
+            className="fixed inset-x-0 bottom-0 z-30 border-t border-black/[0.06] bg-store-glass pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 sm:hidden"
         >
             <ul className="grid grid-cols-5">
                 {tabs.map(({ href, label, icon: Icon, count }) => {

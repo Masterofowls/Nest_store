@@ -17,3 +17,4 @@ coverage/
 .mcp-server/
 /CLAUDE.md
 /.impeccable
+.vercel

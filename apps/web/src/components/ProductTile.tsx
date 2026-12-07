@@ -23,13 +23,17 @@ type ProductTileProps = {
     product: Product;
     imageLoading?: boolean;
     imagePriority?: boolean;
+    // "card" is the large, centred card used on home page shelves.
+    variant?: "grid" | "card";
 };
 
 export default function ProductTile({
     product,
     imageLoading = false,
     imagePriority = false,
+    variant = "grid",
 }: ProductTileProps) {
+    const isCard = variant === "card";
     const {
         data: images,
         isLoading: isLoadingImages,
@@ -60,7 +64,9 @@ export default function ProductTile({
         product.stockQuantity > 0 ? deliveryLabel(product.deliveryDays) : null;
 
     return (
-        <article className="group relative flex h-full flex-col gap-2">
+        <article
+            className={`group relative flex h-full flex-col gap-3 ${isCard ? "rounded-panel bg-store-surface p-5 text-center transition-shadow duration-300 hover:shadow-card sm:p-6" : ""}`}
+        >
             <div className="relative aspect-square overflow-hidden rounded-tile bg-store-tile">
                 {imageUrls.length > 0 ? (
                     // Sits above the card-wide title link so swipes and arrow
@@ -103,31 +109,28 @@ export default function ProductTile({
                         No product image available.
                     </p>
                 )}
-                {badge && (
-                    <span className="absolute top-0 left-0 z-[2] bg-store-ink px-2 py-1 text-xs font-medium text-white">
-                        {badge}
-                    </span>
-                )}
                 <TileFavouriteToggle
                     productId={product.id}
                     productName={product.name}
                 />
             </div>
 
-            <ProductPrice
-                price={product.price}
-                discountPercent={product.discountPercent}
-            />
-
-            <div>
+            <div className="flex flex-col gap-1">
+                {badge && (
+                    <p className="text-xs font-semibold text-store-tag">
+                        {badge}
+                    </p>
+                )}
                 {product.brand && (
-                    <p className="text-[0.8125rem] font-medium text-store-muted">
+                    <p className="text-xs text-store-muted">
                         {product.brand.name}
                     </p>
                 )}
-                <h3 className="line-clamp-2 text-[0.9375rem] leading-snug font-normal">
+                <h3
+                    className={`line-clamp-2 leading-snug font-semibold tracking-[-0.01em] ${isCard ? "text-xl" : "text-[0.9375rem]"}`}
+                >
                     <Link
-                        className="text-store-ink after:absolute after:inset-0 after:rounded-tile hover:text-store-primary"
+                        className={`text-store-ink after:absolute after:inset-0 hover:text-store-ink ${isCard ? "after:rounded-panel" : "after:rounded-tile"}`}
                         href={productHref(product)}
                     >
                         {product.name}
@@ -135,7 +138,16 @@ export default function ProductTile({
                 </h3>
             </div>
 
-            <div className="mt-auto flex flex-col gap-0.5 text-[0.8125rem] text-store-muted">
+            <div className={isCard ? "flex justify-center" : ""}>
+                <ProductPrice
+                    price={product.price}
+                    discountPercent={product.discountPercent}
+                />
+            </div>
+
+            <div
+                className={`mt-auto flex flex-col gap-0.5 text-xs text-store-muted ${isCard ? "items-center" : ""}`}
+            >
                 {product.ratingCount !== undefined ? (
                     product.averageRating != null && product.ratingCount > 0 ? (
                         <p className="flex items-center gap-1">
@@ -172,9 +184,7 @@ export default function ProductTile({
                 ) : (
                     <p>No reviews yet.</p>
                 )}
-                {delivery && (
-                    <p className="font-medium text-store-primary">{delivery}</p>
-                )}
+                {delivery && <p className="text-store-ink">{delivery}</p>}
                 {isLowStock && (
                     <p className="font-medium text-store-sale">
                         Only {product.stockQuantity} left

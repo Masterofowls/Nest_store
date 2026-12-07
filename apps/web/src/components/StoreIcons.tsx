@@ -128,3 +128,24 @@ export function ChevronRightIcon(props: IconProps) {
         </IconFrame>
     );
 }
+
+export function ShareIcon(props: IconProps) {
+    return (
+        <IconFrame {...props}>
+            <path d="M12 15V3" />
+            <path d="m7 8 5-5 5 5" />
+            <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+        </IconFrame>
+    );
+}
+
+export function QrCodeIcon(props: IconProps) {
+    return (
+        <IconFrame {...props}>
+            <rect x="4" y="4" width="6" height="6" rx="1" />
+            <rect x="14" y="4" width="6" height="6" rx="1" />
+            <rect x="4" y="14" width="6" height="6" rx="1" />
+            <path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2" />
+        </IconFrame>
+    );
+}

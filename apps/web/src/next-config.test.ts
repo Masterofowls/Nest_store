@@ -77,13 +77,44 @@ describe("local API rewrite", () => {
         );
     });
 
-    it("does not point production at a local API", async () => {
+    it("does not proxy production when API_ORIGIN is unset", async () => {
+        vi.stubEnv("NODE_ENV", "production");
+        vi.stubEnv("API_ORIGIN", undefined);
+        const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+        if (!nextConfig.rewrites) {
+            throw new Error("Next.js rewrites are not configured");
+        }
+
+        await expect(nextConfig.rewrites()).resolves.toEqual([]);
+        expect(warning).toHaveBeenCalledWith(
+            "API_ORIGIN is not set; /backend is not proxied.",
+        );
+    });
+
+    it("proxies production to the configured origin", async () => {
+        vi.stubEnv("NODE_ENV", "production");
+        vi.stubEnv("API_ORIGIN", "https://api.example.test");
+        if (!nextConfig.rewrites) {
+            throw new Error("Next.js rewrites are not configured");
+        }
+
+        await expect(nextConfig.rewrites()).resolves.toEqual([
+            {
+                source: "/backend/:path*",
+                destination: "https://api.example.test/:path*",
+            },
+        ]);
+    });
+
+    it("rejects an invalid production API_ORIGIN", async () => {
         vi.stubEnv("NODE_ENV", "production");
         vi.stubEnv("API_ORIGIN", "not-a-url");
         if (!nextConfig.rewrites) {
             throw new Error("Next.js rewrites are not configured");
         }
 
-        await expect(nextConfig.rewrites()).resolves.toEqual([]);
+        await expect(nextConfig.rewrites()).rejects.toThrow(
+            "API_ORIGIN must be a valid HTTP or HTTPS origin.",
+        );
     });
 });

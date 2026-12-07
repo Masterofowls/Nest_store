@@ -15,8 +15,8 @@ describe('AppController', () => {
   });
 
   describe('root', () => {
-    it('should return "Online Store API"', () => {
-      expect(appController.getHello()).toBe('Online Store API');
+    it('should return "SelMe API"', () => {
+      expect(appController.getHello()).toBe('SelMe API');
     });
   });
 });

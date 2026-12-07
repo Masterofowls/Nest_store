@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import ShareProduct from "./ShareProduct";
 
+afterEach(() => {
+    cleanup();
+});
+
 describe("ShareProduct", () => {
-    it("shows an absolute link and copies it", async () => {
+    it("shows and copies the link only after Share is clicked", async () => {
         const writeText = vi
             .fn<(text: string) => Promise<void>>()
             .mockResolvedValue();
@@ -23,10 +27,10 @@ describe("ShareProduct", () => {
                 name="Keyboard"
             />,
         );
-        expect(
-            await screen.findByRole("img", { name: "QR code for Keyboard" }),
-        ).not.toBeNull();
-        const link = screen.getByRole("link");
+        expect(screen.queryByRole("link")).toBeNull();
+        expect(screen.queryByRole("img")).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Share" }));
+        const link = await screen.findByRole("link");
         expect(link.getAttribute("href")).toBe(
             `${window.location.origin}/products/00000000-0000-4000-8000-000000000001`,
         );
@@ -40,5 +44,52 @@ describe("ShareProduct", () => {
         } else {
             Reflect.deleteProperty(navigator, "clipboard");
         }
+    });
+
+    it("shows the QR code only after QR code is clicked", async () => {
+        render(
+            <ShareProduct
+                productId="00000000-0000-4000-8000-000000000001"
+                name="Keyboard"
+            />,
+        );
+        const toggle = screen.getByRole("button", { name: "QR code" });
+        expect(toggle.getAttribute("aria-expanded")).toBe("false");
+        expect(screen.queryByRole("img")).toBeNull();
+
+        fireEvent.click(toggle);
+        expect(
+            await screen.findByRole("img", { name: "QR code for Keyboard" }),
+        ).not.toBeNull();
+        expect(toggle.getAttribute("aria-expanded")).toBe("true");
+
+        fireEvent.click(toggle);
+        expect(screen.queryByRole("img")).toBeNull();
+    });
+
+    it("uses the system share sheet when the browser has one", async () => {
+        const shareSheet = vi
+            .fn<(data: ShareData) => Promise<void>>()
+            .mockResolvedValue();
+        Object.defineProperty(navigator, "share", {
+            value: shareSheet,
+            configurable: true,
+        });
+        render(
+            <ShareProduct
+                productId="00000000-0000-4000-8000-000000000001"
+                slug="keyboard"
+                name="Keyboard"
+            />,
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Share" }));
+        await vi.waitFor(() =>
+            expect(shareSheet).toHaveBeenCalledWith({
+                title: "Keyboard",
+                url: `${window.location.origin}/products/keyboard`,
+            }),
+        );
+        expect(screen.queryByRole("link")).toBeNull();
+        Reflect.deleteProperty(navigator, "share");
     });
 });

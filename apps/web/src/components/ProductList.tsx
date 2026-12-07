@@ -25,7 +25,7 @@ export default function ProductList({ title = "Products" }: ProductListProps) {
 
     return (
         <section aria-labelledby="product-list-heading">
-            <h2 id="product-list-heading" className="mb-4">
+            <h2 id="product-list-heading" className="mb-6">
                 {title}
             </h2>
             {isLoading && <output>Loading products...</output>}
@@ -33,7 +33,7 @@ export default function ProductList({ title = "Products" }: ProductListProps) {
                 <p>No products found.</p>
             )}
             {products && products.length > 0 && (
-                <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                <ul className="grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
                     {products.map((product, index) => (
                         <li className="min-w-0" key={product.id}>
                             <ProductTile
@@ -54,7 +54,7 @@ export default function ProductList({ title = "Products" }: ProductListProps) {
                 </p>
             )}
             {products && products.length > 0 && !loadedAll && !isError && (
-                <div className="mt-8 flex justify-center">
+                <div className="mt-12 flex justify-center">
                     <button
                         className="min-w-60"
                         type="button"

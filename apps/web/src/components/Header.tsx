@@ -35,13 +35,13 @@ function ShortcutLink({
 }: ShortcutLinkProps) {
     return (
         <Link
-            className="relative flex min-h-11 min-w-11 flex-col items-center justify-center rounded-control px-1.5 text-store-ink hover:text-store-primary sm:px-2"
+            className="relative flex min-h-11 min-w-11 items-center justify-center rounded-control text-store-ink/80 hover:text-store-ink"
             href={href}
         >
-            <Icon className="size-6" />
-            <span className="max-w-20 truncate">{children}</span>
+            <Icon className="size-[1.375rem]" />
+            <span className="sr-only">{children}</span>
             {count !== undefined && count > 0 && (
-                <span className="absolute top-0 left-1/2 ml-1.5 min-w-5 rounded-full bg-store-ink px-1 text-center text-[0.6875rem] leading-5 font-bold text-white">
+                <span className="absolute top-1 left-1/2 ml-1 min-w-[1.125rem] rounded-full bg-store-ink px-1 text-center text-[0.625rem] leading-[1.125rem] font-semibold text-white">
                     {count}
                     <span className="sr-only">
                         {count === 1 ? " item" : " items"}
@@ -65,25 +65,25 @@ export default function Header() {
     const comparedCount = useAppSelector(selectComparedIds).length;
 
     return (
-        <header className="relative z-30 border-b border-store-border bg-store-surface sm:sticky sm:top-0">
-            <div className="mx-auto grid max-w-[1440px] grid-cols-[auto_1fr] items-center gap-x-3 gap-y-3 px-4 py-3 sm:px-6 lg:grid-cols-[auto_auto_1fr_auto] lg:gap-x-4 lg:px-8">
+        <header className="relative z-30 border-b border-black/[0.06] bg-store-glass backdrop-blur-xl backdrop-saturate-150 sm:sticky sm:top-0">
+            <div className="mx-auto grid max-w-[1280px] grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 px-4 py-2 sm:px-6 lg:grid-cols-[auto_minmax(0,36rem)_1fr] lg:gap-x-6 lg:px-8">
                 <Link
-                    className="font-display text-xl font-bold text-store-ink hover:text-store-primary sm:text-2xl"
+                    className="font-display text-lg font-semibold tracking-display text-store-ink hover:text-store-ink/70"
                     href="/"
                 >
-                    Online Store
+                    SelMe
                 </Link>
 
-                <div className="col-span-2 row-start-2 flex items-stretch gap-2 lg:col-start-2 lg:row-start-1">
+                <div className="col-span-2 row-start-2 flex items-stretch gap-2 lg:col-span-1 lg:col-start-2 lg:row-start-1">
                     <CatalogMenu />
                     <HeaderSearch />
                 </div>
 
                 <nav
                     aria-label="Shortcuts"
-                    className="col-start-2 row-start-1 hidden justify-self-end sm:block lg:col-start-4"
+                    className="col-start-2 row-start-1 hidden justify-self-end sm:block lg:col-start-3"
                 >
-                    <ul className="flex items-center gap-1 text-xs font-medium sm:gap-2">
+                    <ul className="flex items-center gap-1">
                         {comparedCount > 0 && (
                             <li>
                                 <ShortcutLink
@@ -145,12 +145,12 @@ export default function Header() {
             {user && (
                 <nav
                     aria-label="Main"
-                    className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8"
+                    className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8"
                 >
-                    <ul className="flex flex-wrap items-center gap-x-4 text-sm text-store-muted">
+                    <ul className="flex flex-wrap items-center gap-x-5 text-xs text-store-muted">
                         <li>
                             <Link
-                                className="inline-flex min-h-11 items-center text-store-muted hover:text-store-primary"
+                                className="inline-flex min-h-9 items-center text-store-muted hover:text-store-ink"
                                 href="/seller"
                             >
                                 Seller CMS
@@ -159,7 +159,7 @@ export default function Header() {
                         {user.isAdmin && (
                             <li>
                                 <Link
-                                    className="inline-flex min-h-11 items-center text-store-muted hover:text-store-primary"
+                                    className="inline-flex min-h-9 items-center text-store-muted hover:text-store-ink"
                                     href="/admin"
                                 >
                                     Admin
@@ -168,7 +168,7 @@ export default function Header() {
                         )}
                         <li className="ml-auto">
                             <button
-                                className="min-h-11 border-0 bg-transparent px-0 font-normal text-store-muted hover:bg-transparent hover:text-store-primary"
+                                className="min-h-9 border-0 bg-transparent px-0 text-xs font-normal text-store-muted hover:bg-transparent hover:text-store-ink"
                                 type="button"
                                 disabled={isSigningOut}
                                 onClick={() => void signOut()}
@@ -182,7 +182,7 @@ export default function Header() {
             <CategoryChips />
             {isError && (
                 <p
-                    className="mx-auto max-w-[1440px] px-4 pb-3 text-store-danger"
+                    className="mx-auto max-w-[1280px] px-4 pb-3 text-store-danger"
                     role="alert"
                 >
                     Couldn't check your session.{" "}
@@ -193,7 +193,7 @@ export default function Header() {
             )}
             {isSignOutError && (
                 <p
-                    className="mx-auto max-w-[1440px] px-4 pb-3 text-store-danger"
+                    className="mx-auto max-w-[1280px] px-4 pb-3 text-store-danger"
                     role="alert"
                 >
                     Couldn't sign out. Try again.

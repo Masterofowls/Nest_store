@@ -4,8 +4,7 @@ import PublicBanners from "@/features/management/ui/PublicBanners";
 export default function Home() {
     return (
         <main>
-            <PublicBanners />
-            <Dashboard />
+            <Dashboard promotions={<PublicBanners />} />
         </main>
     );
 }

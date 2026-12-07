@@ -43,11 +43,14 @@ Generate migrations without connecting to a database:
 npm exec --workspace apps/api -- drizzle-kit generate
 ```
 
-Migrations 0000-0002 have been applied to the development and local test
-databases. The Products API uses PostgreSQL through the shared database
-provider. Migrations 0003–0005 (admin permissions, images, cleanup scheduling and
-order idempotency) are applied to local `store_test` only. Apply them before
-running the updated app against Supabase; that operation requires separate
+`DATABASE_URL` points at the Supabase project NestStore through its
+transaction pooler (port 6543); the database service turns off prepared
+statements on that port. Migrations 0000–0010 are applied to Supabase and to
+the local `store_test` database, and the local catalogue data was copied to
+Supabase. Migration `0010_enable_rls.sql` enables row-level security on every
+public table without policies, so Supabase Data API keys cannot read or change
+rows; the backend connects as the table owner and is not affected. Enable RLS
+on new tables too. Applying further migrations to Supabase requires separate
 approval.
 
 The schema deletes a user's sessions, accounts, cart, favourites, views, ratings,
@@ -350,8 +353,7 @@ backups; use separate database and storage backups for recovery.
 
 Migration `0006_banners.sql` adds the `banners` table. Migration
 `0009_external_product_images.sql` stops queueing storage cleanup for imported
-external image links (bucket `external`); it is applied to the local
-databases only.
+external image links (bucket `external`).
 
 ### Management screens
 
@@ -366,5 +368,31 @@ Supabase storage.
 Seller-specific order management is not available in the API yet.
 The dashboard displays order totals, not payments or payment status.
 
-The web development proxy uses `API_ORIGIN`. A production deployment must
-provide an equivalent `/backend` proxy before these screens can reach the API.
+The web app proxies `/backend` to `API_ORIGIN` in development and, when
+`API_ORIGIN` is set, in production builds.
+
+### Deployment
+
+The API runs on Fly.io as `nest-store-api` (https://nest-store-api.fly.dev,
+region `lhr`, one shared-cpu machine that stops when idle and starts on the
+next request). Deploy from the repository root:
+
+```powershell
+fly deploy --config apps/api/fly.toml --remote-only
+```
+
+Fly secrets: `DATABASE_URL` (Supabase transaction pooler), `BETTER_AUTH_SECRET`
+(separate from the local one), `BETTER_AUTH_URL=https://nest-store-api.fly.dev`
+and `TRUSTED_FRONTEND_ORIGIN=https://nest-store-web.vercel.app`. Change them
+with `fly secrets set --app nest-store-api`.
+
+The web app runs on Vercel as `nest-store-web` (https://nest-store-web.vercel.app,
+root directory `apps/web`, Node 24). Its production `API_ORIGIN` is the Fly URL.
+Deploy from the repository root:
+
+```powershell
+vercel deploy --prod
+```
+
+Preview deployments use other hostnames, which the API does not trust for
+writes. Product image storage is still not configured in production.

@@ -69,7 +69,7 @@ describe('AppController (e2e)', () => {
     return request(app.getHttpServer())
       .get('/hello')
       .expect(200)
-      .expect('Online Store API');
+      .expect('SelMe API');
   });
 
   it('/ (GET) returns 404', () => {

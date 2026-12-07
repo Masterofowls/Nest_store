@@ -68,6 +68,7 @@ afterAll(() => {
 
 function emptyProductDetails() {
     return [
+        http.get(`${origin}/backend/categories`, () => HttpResponse.json([])),
         http.get(`${origin}/backend/products/:productId/images`, () =>
             HttpResponse.json([]),
         ),
@@ -80,11 +81,16 @@ function emptyProductDetails() {
 describe("Dashboard", () => {
     it("shows a product feed without search and loads more on request", async () => {
         server.use(
-            http.get(`${origin}/backend/users/me`, () =>
-                HttpResponse.json(null, { status: 401 }),
+            http.get(`${origin}/backend/api/auth/get-session`, () =>
+                HttpResponse.json(null),
             ),
             http.get(`${origin}/backend/products`, ({ request }) => {
                 const url = new URL(request.url);
+                // The popular shelf has its own request; keep it empty so the
+                // feed's product names stay unique.
+                if (url.searchParams.get("sort") === "popular") {
+                    return HttpResponse.json([]);
+                }
                 const page = url.searchParams.get("page");
                 requests.push({ page, search: url.searchParams.get("search") });
                 return HttpResponse.json(
@@ -123,6 +129,9 @@ describe("Dashboard", () => {
         const [viewed] = makeProducts("Viewed keyboard", 50, 1);
         const [similar] = makeProducts("Similar mouse", 60, 1);
         server.use(
+            http.get(`${origin}/backend/api/auth/get-session`, () =>
+                HttpResponse.json({ session: { id: "session-1" } }),
+            ),
             http.get(`${origin}/backend/users/me`, () =>
                 HttpResponse.json({
                     id: "user-1",
@@ -149,8 +158,12 @@ describe("Dashboard", () => {
             http.get(`${origin}/backend/products/:productId`, () =>
                 HttpResponse.json({ ...viewed, attributes: [], variants: [] }),
             ),
-            http.get(`${origin}/backend/products`, () =>
-                HttpResponse.json(makeProducts("Keyboard", 1, 2)),
+            http.get(`${origin}/backend/products`, ({ request }) =>
+                HttpResponse.json(
+                    new URL(request.url).searchParams.get("sort") === "popular"
+                        ? []
+                        : makeProducts("Keyboard", 1, 2),
+                ),
             ),
             ...emptyProductDetails(),
         );

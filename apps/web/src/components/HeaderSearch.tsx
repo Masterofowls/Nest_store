@@ -80,14 +80,14 @@ export default function HeaderSearch() {
                 <form
                     action="/catalog"
                     method="get"
-                    className="flex min-w-0 flex-1 rounded-control border-2 border-store-primary bg-store-surface"
+                    className="flex min-w-0 flex-1 rounded-control bg-store-tile transition-shadow duration-150 focus-within:bg-store-surface focus-within:shadow-[0_0_0_2px_var(--color-store-primary)]"
                     onSubmit={() => setIsOpen(false)}
                 >
                     <label htmlFor="site-search" className="sr-only">
                         Search the store
                     </label>
                     <input
-                        className="min-h-10 min-w-0 flex-1 rounded-control border-0 bg-transparent px-4 text-base focus-visible:outline-offset-0"
+                        className="min-h-10 min-w-0 flex-1 rounded-control border-0 bg-transparent px-4 text-[0.9375rem] hover:border-0 focus-visible:outline-none"
                         id="site-search"
                         name="search"
                         type="search"
@@ -112,7 +112,7 @@ export default function HeaderSearch() {
                         onKeyDown={handleKeyDown}
                     />
                     <button
-                        className="m-0.5 min-h-10 min-w-11 rounded-control bg-store-primary px-4 text-white hover:bg-store-primary-hover"
+                        className="min-h-10 min-w-11 rounded-control bg-transparent px-3 text-store-muted hover:bg-store-tile-hover hover:text-store-ink"
                         type="submit"
                     >
                         <SearchIcon className="size-5" />
@@ -126,7 +126,7 @@ export default function HeaderSearch() {
                     role="listbox"
                     aria-label="Product suggestions"
                     hidden={!showList}
-                    className="absolute inset-x-0 top-full z-40 mt-1 overflow-hidden rounded-tile border border-store-border bg-store-surface py-1 shadow-lg"
+                    className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-tile border border-black/[0.06] bg-store-surface py-2 shadow-popover"
                 >
                     {suggestions.map((product, index) => (
                         // Arrow keys and Enter are handled on the combobox input.

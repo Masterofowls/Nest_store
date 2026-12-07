@@ -9,7 +9,13 @@ const nextConfig: NextConfig = {
         remotePatterns: optimizedImageHosts.map((host) => ({ ...host })),
     },
     async rewrites() {
-        if (process.env.NODE_ENV !== "development") {
+        // Browsers reach the API through /backend in every environment, so
+        // auth cookies stay first-party on the web app's domain.
+        if (
+            process.env.NODE_ENV !== "development" &&
+            process.env.API_ORIGIN === undefined
+        ) {
+            console.warn("API_ORIGIN is not set; /backend is not proxied.");
             return [];
         }
 

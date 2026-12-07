@@ -67,7 +67,7 @@ export default function TileCartControl({
         <div className="relative z-10">
             <div className="flex min-h-11 items-center justify-between rounded-control bg-store-primary-soft">
                 <button
-                    className="min-h-11 min-w-11 bg-transparent px-0 text-lg text-store-primary hover:bg-store-border"
+                    className="min-h-11 min-w-11 bg-transparent px-0 text-lg text-store-primary hover:bg-store-tile-hover"
                     type="button"
                     disabled={isSaving}
                     aria-label={
@@ -94,7 +94,7 @@ export default function TileCartControl({
                     {quantity}
                 </output>
                 <button
-                    className="min-h-11 min-w-11 bg-transparent px-0 text-lg text-store-primary hover:bg-store-border"
+                    className="min-h-11 min-w-11 bg-transparent px-0 text-lg text-store-primary hover:bg-store-tile-hover"
                     type="button"
                     disabled={isSaving || quantity >= stockQuantity}
                     aria-label={`Add one more ${productName}`}

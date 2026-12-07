@@ -1,34 +1,40 @@
 @import "tailwindcss";
 
 @theme {
-    --font-sans: var(--font-madefor-text), ui-sans-serif, system-ui, sans-serif;
-    --font-display:
-        var(--font-madefor-display), var(--font-madefor-text), ui-sans-serif,
-        system-ui, sans-serif;
+    --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+    --font-display: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
 
-    /* One blue for actions and links. */
-    --color-store-primary: #1b3fa0;
-    --color-store-primary-hover: #15327f;
-    --color-store-primary-soft: #e8edf9;
-    --color-store-ink: #16181d;
-    --color-store-muted: #5b5e66;
+    /* Quiet white and pale-grey surfaces, near-black ink, and one blue for
+       every action and link. */
+    --color-store-primary: #0071e3;
+    --color-store-primary-hover: #0062c4;
+    --color-store-primary-soft: #e8f2fd;
+    --color-store-link: #0066cc;
+    --color-store-ink: #1d1d1f;
+    --color-store-muted: #6e6e73;
     --color-store-background: #ffffff;
     --color-store-surface: #ffffff;
-    --color-store-tile: #f1f2f4;
-    --color-store-border: #dddfe4;
-    /* Yellow means a reduced price, as on Russian shop shelves: it is used
-       only for the price tag and always carries ink text. */
-    --color-store-tag: #ffd60a;
-    --color-store-tag-ink: #16181d;
-    /* Red is for low stock and failures, never decoration. */
-    --color-store-sale: #b42318;
-    --color-store-danger: #b42318;
-    --color-store-rating: #16181d;
+    --color-store-tile: #f5f5f7;
+    --color-store-tile-hover: #e8e8ed;
+    --color-store-border: #d2d2d7;
+    --color-store-glass: rgb(255 255 255 / 0.78);
+    /* Orange marks what is new or reduced; red is for failures only. */
+    --color-store-tag: #bf4800;
+    --color-store-tag-ink: #ffffff;
+    --color-store-sale: #bf4800;
+    --color-store-danger: #d70015;
+    --color-store-rating: #1d1d1f;
 
-    /* Square shelf edges: controls and tiles barely round, panels a little. */
-    --radius-control: 2px;
-    --radius-tile: 2px;
-    --radius-panel: 4px;
+    /* Pill controls, soft tiles, large panels. */
+    --radius-control: 980px;
+    --radius-field: 12px;
+    --radius-tile: 18px;
+    --radius-panel: 28px;
+
+    --shadow-card: 0 4px 24px rgb(0 0 0 / 0.08);
+    --shadow-popover: 0 12px 40px rgb(0 0 0 / 0.12);
+
+    --tracking-display: -0.025em;
 }
 
 @layer base {
@@ -41,33 +47,34 @@
     }
 
     body {
-        @apply bg-store-background font-sans text-store-ink antialiased;
+        @apply overflow-x-clip bg-store-background font-sans text-store-ink antialiased;
     }
 
     h1 {
-        @apply font-display text-2xl leading-tight font-bold sm:text-[2rem];
+        @apply font-display text-[clamp(2rem,4vw,3rem)] leading-[1.08] font-semibold tracking-display;
     }
 
     h2 {
-        @apply font-display text-xl leading-tight font-bold sm:text-2xl;
+        @apply font-display text-[clamp(1.5rem,2.6vw,2.25rem)] leading-[1.12] font-semibold tracking-display;
     }
 
     h3 {
-        @apply text-lg font-semibold;
+        @apply text-lg font-semibold tracking-[-0.01em];
     }
 
     a {
-        @apply text-store-primary transition-colors duration-150 hover:text-store-primary-hover;
+        @apply text-store-link transition-colors duration-150 hover:text-store-primary-hover;
     }
 
+    /* Secondary buttons are grey pills; primary actions add the blue fill. */
     button {
-        @apply inline-flex min-h-11 items-center justify-center rounded-control border border-store-border bg-store-surface px-4 py-2 font-medium text-store-ink transition-colors hover:border-store-ink disabled:opacity-50;
+        @apply inline-flex min-h-11 items-center justify-center rounded-control border border-transparent bg-store-tile px-5 py-2 font-medium text-store-ink transition-colors duration-150 hover:bg-store-tile-hover disabled:opacity-50;
     }
 
     input:not([type="checkbox"]):not([type="radio"]),
     select,
     textarea {
-        @apply min-h-11 rounded-control border border-store-border bg-store-surface px-3 py-2 text-store-ink;
+        @apply min-h-11 rounded-field border border-store-border bg-store-surface px-3.5 py-2 text-store-ink transition-colors duration-150 hover:border-store-muted;
     }
 
     table {
@@ -80,8 +87,8 @@
     }
 
     :focus-visible {
-        outline: 3px solid var(--color-store-primary);
-        outline-offset: 3px;
+        outline: 2px solid var(--color-store-primary);
+        outline-offset: 2px;
     }
 
     button:not(:disabled),

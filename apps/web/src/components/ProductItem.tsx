@@ -307,7 +307,7 @@ export default function ProductItem({ productId }: ProductItemProps) {
                             </a>
                         ) : null}
                         {badgeLabel(product.badge) && (
-                            <span className="bg-store-ink px-2 py-1 text-xs font-medium text-white">
+                            <span className="text-sm font-semibold text-store-tag">
                                 {badgeLabel(product.badge)}
                             </span>
                         )}
@@ -420,6 +420,7 @@ export default function ProductItem({ productId }: ProductItemProps) {
                                 <ProductPrice
                                     price={product.price}
                                     discountPercent={product.discountPercent}
+                                    size="large"
                                 />
                                 {product.stockQuantity > 0 &&
                                     deliveryLabel(product.deliveryDays) && (

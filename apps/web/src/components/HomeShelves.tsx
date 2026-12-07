@@ -8,6 +8,7 @@ import {
     useGetProductRecommendationsQuery,
     useGetViewHistoryQuery,
 } from "@/shared/api/baseApi";
+import Shelf from "@/shared/ui/shelf/Shelf";
 import ProductTile from "./ProductTile";
 
 const maxShelfItems = 10;
@@ -21,20 +22,18 @@ function ProductShelf({
 }) {
     const headingId = useId();
     return (
-        <section aria-labelledby={headingId} className="mb-10">
-            <h2 id={headingId} className="mb-4">
+        <section aria-labelledby={headingId} className="mb-12">
+            <h2 id={headingId} className="mb-5">
                 {title}
             </h2>
-            <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
-                {children}
-            </ul>
+            <Shelf label={title}>{children}</Shelf>
         </section>
     );
 }
 
 function ShelfItem({ product }: { product: Product }) {
     return (
-        <li className="w-40 shrink-0 snap-start sm:w-48">
+        <li className="w-44 shrink-0 snap-start sm:w-56">
             <ProductTile product={product} />
         </li>
     );

@@ -12,13 +12,13 @@ export default function CategoryChips() {
     return (
         <nav
             aria-label="Categories"
-            className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8"
+            className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8"
         >
-            <ul className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-2">
+            <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1.5">
                 {groups.map((group) => (
                     <li key={group.id} className="shrink-0">
                         <Link
-                            className="inline-flex min-h-11 items-center rounded-control border border-store-border px-4 text-sm font-medium whitespace-nowrap text-store-ink hover:border-store-ink hover:text-store-ink"
+                            className="inline-flex min-h-9 items-center rounded-control px-3 text-xs whitespace-nowrap text-store-ink/80 hover:bg-store-tile hover:text-store-ink"
                             href={categoryHref(group.id)}
                         >
                             {group.name}

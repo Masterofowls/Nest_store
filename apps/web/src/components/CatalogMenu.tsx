@@ -60,7 +60,7 @@ export default function CatalogMenu() {
         <div ref={containerRef} className="contents">
             <button
                 ref={buttonRef}
-                className="min-h-11 shrink-0 gap-2 rounded-control bg-store-primary px-4 text-white hover:bg-store-primary-hover"
+                className="min-h-10 shrink-0 gap-2 rounded-control px-4 text-sm"
                 type="button"
                 aria-expanded={isOpen}
                 aria-controls={panelId}
@@ -72,9 +72,9 @@ export default function CatalogMenu() {
             <div
                 id={panelId}
                 hidden={!isOpen}
-                className="absolute inset-x-0 top-full z-40 max-h-[70dvh] overflow-y-auto border-b border-store-border bg-store-surface shadow-lg"
+                className="absolute inset-x-0 top-full z-40 max-h-[70dvh] overflow-y-auto border-b border-black/[0.06] bg-store-surface/95 shadow-popover backdrop-blur-xl"
             >
-                <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 lg:px-8">
+                <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8">
                     <Link
                         className="inline-flex min-h-11 items-center font-semibold"
                         href="/catalog"
@@ -101,7 +101,7 @@ export default function CatalogMenu() {
                             {groups.map((group) => (
                                 <li key={group.id}>
                                     <Link
-                                        className="inline-flex min-h-11 items-center font-semibold text-store-ink hover:text-store-primary"
+                                        className="inline-flex min-h-11 items-center text-xl font-semibold tracking-display text-store-ink hover:text-store-link"
                                         href={categoryHref(group.id)}
                                         onClick={close}
                                     >
@@ -112,7 +112,7 @@ export default function CatalogMenu() {
                                             {group.children.map((child) => (
                                                 <li key={child.id}>
                                                     <Link
-                                                        className="inline-flex min-h-11 items-center text-store-muted hover:text-store-primary sm:min-h-9"
+                                                        className="inline-flex min-h-11 items-center text-store-muted hover:text-store-ink sm:min-h-9"
                                                         href={categoryHref(
                                                             child.id,
                                                         )}

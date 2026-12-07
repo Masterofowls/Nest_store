@@ -12,7 +12,7 @@ export class DatabaseService implements OnModuleDestroy {
 
   constructor(config: ConfigService<Environment, true>) {
     const url = config.getOrThrow('DATABASE_URL', { infer: true });
-    const hostname = new URL(url).hostname;
+    const { hostname, port } = new URL(url);
     const isLoopback =
       hostname === 'localhost' ||
       hostname === '127.0.0.1' ||
@@ -21,6 +21,9 @@ export class DatabaseService implements OnModuleDestroy {
     this.client = postgres(url, {
       ssl: isLoopback ? false : 'require',
       connect_timeout: 10,
+      // Supabase's transaction pooler (port 6543) does not support prepared
+      // statements.
+      prepare: port !== '6543',
     });
 
     this.db = drizzle(this.client, { schema });
