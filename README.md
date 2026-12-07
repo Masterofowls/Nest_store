@@ -208,14 +208,14 @@ The existing category table is reused without a new migration.
 
 ### Product images and storage
 
-| Method | Route                                    | Access                                      |
-| ------ | ---------------------------------------- | ------------------------------------------- |
-| GET    | `/products/:productId/images`          | Public; ready images only                   |
-| POST   | `/products/:productId/images`          | Product's owning seller; multipart `file` |
-| DELETE | `/products/:productId/images/:imageId` | Product's owning seller                     |
-| POST   | `/admin/products/:productId/images`          | Admin; multipart `file`                |
-| DELETE | `/admin/products/:productId/images/:imageId` | Admin                                  |
-| POST   | `/product-images/cleanup`              | Admin; retry queued object removal          |
+| Method | Route                                          | Access                                      |
+| ------ | ---------------------------------------------- | ------------------------------------------- |
+| GET    | `/products/:productId/images`                | Public; ready images only                   |
+| POST   | `/products/:productId/images`                | Product's owning seller; multipart `file` |
+| DELETE | `/products/:productId/images/:imageId`       | Product's owning seller                     |
+| POST   | `/admin/products/:productId/images`          | Admin; multipart `file`                   |
+| DELETE | `/admin/products/:productId/images/:imageId` | Admin                                       |
+| POST   | `/product-images/cleanup`                    | Admin; retry queued object removal          |
 
 Images are limited to eight per product and 5 MiB per upload. The server decodes
 JPEG/PNG/WebP content instead of trusting the filename or MIME label, rejects
@@ -292,26 +292,26 @@ above; ownership/admin checks apply independently of client-supplied fields.
 
 ### Admin CMS API and banners
 
-| Method             | Route                       | Access                                                |
-| ------------------ | --------------------------- | ----------------------------------------------------- |
-| GET                | `/banners`                  | Public; up to 10 active banners by `sortOrder`        |
-| GET/POST           | `/admin/banners`            | Admin; list (`page`, `limit`) or create               |
-| PATCH/DELETE       | `/admin/banners/:id`        | Admin                                                 |
-| GET                | `/admin/stats`              | Admin; counts and non-cancelled revenue               |
-| GET/POST           | `/admin/users`              | Admin; `search`, `role=admin\|customer`; create      |
-| GET/PATCH/DELETE   | `/admin/users/:id`          | Admin; detail with orders; `name`, `isAdmin`, `emailVerified` |
-| GET                | `/admin/orders`             | Admin; `status`, `userId`, `page`, `limit`            |
-| GET/PATCH          | `/admin/orders/:id`         | Admin; detail; cancel with `{status: "cancelled"}`    |
-| POST               | `/admin/products`           | Admin; product fields plus `sellerId`                 |
-| PATCH/DELETE       | `/admin/products/:id`       | Admin; any seller's product                           |
-| POST               | `/admin/import/products`    | Admin; `{csv}`                                        |
-| POST               | `/admin/import/users`       | Admin; `{csv}`                                        |
-| GET                | `/admin/export/:resource`   | Admin; `products`, `categories`, `users`, `orders`, `banners`; `format=json\|csv` |
-| GET                | `/admin/export/backup`      | Admin; JSON export of store records and image links |
-| POST               | `/admin/products/bulk/delete`, `/admin/products/bulk/discount` | Admin; selected products |
-| POST               | `/seller/products/bulk/delete`, `/seller/products/bulk/discount` | Seller; owned products only |
-| POST               | `/seller/import/products`   | Seller; `{csv}`, owned products only |
-| GET                | `/seller/export/backup`     | Seller; own profile, products, categories and image links |
+| Method           | Route                                                                | Access                                                                                       |
+| ---------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| GET              | `/banners`                                                         | Public; up to 10 active banners by `sortOrder`                                             |
+| GET/POST         | `/admin/banners`                                                   | Admin; list (`page`, `limit`) or create                                                  |
+| PATCH/DELETE     | `/admin/banners/:id`                                               | Admin                                                                                        |
+| GET              | `/admin/stats`                                                     | Admin; counts and non-cancelled revenue                                                      |
+| GET/POST         | `/admin/users`                                                     | Admin; `search`, `role=admin\|customer`; create                                           |
+| GET/PATCH/DELETE | `/admin/users/:id`                                                 | Admin; detail with orders; `name`, `isAdmin`, `emailVerified`                          |
+| GET              | `/admin/orders`                                                    | Admin; `status`, `userId`, `page`, `limit`                                           |
+| GET/PATCH        | `/admin/orders/:id`                                                | Admin; detail; cancel with `{status: "cancelled"}`                                         |
+| POST             | `/admin/products`                                                  | Admin; product fields plus `sellerId`                                                      |
+| PATCH/DELETE     | `/admin/products/:id`                                              | Admin; any seller's product                                                                  |
+| POST             | `/admin/import/products`                                           | Admin; `{csv, sellerId?}`                                                                  |
+| POST             | `/admin/import/users`                                              | Admin; `{csv}`                                                                             |
+| GET              | `/admin/export/:resource`                                          | Admin; `products`, `categories`, `users`, `orders`, `banners`; `format=json\|csv` |
+| GET              | `/admin/export/backup`                                             | Admin; JSON export of store records and image links                                          |
+| POST             | `/admin/products/bulk/delete`, `/admin/products/bulk/discount`   | Admin; selected products                                                                     |
+| POST             | `/seller/products/bulk/delete`, `/seller/products/bulk/discount` | Seller; owned products only                                                                  |
+| POST             | `/seller/import/products`                                          | Seller; `{csv}`, owned products only                                                       |
+| GET              | `/seller/export/backup`                                            | Seller; own profile, products, categories and image links                                    |
 
 Banner `linkUrl` must be a site path starting with `/` or an http(s) URL;
 `imageUrl` must be http(s). Admins cannot remove their own admin access or
@@ -319,16 +319,24 @@ delete their own account. Admin-created accounts get a hashed password through
 Better Auth and no session.
 
 Imports are sent as JSON `{ "csv": "..." }` (at most 90,000 characters).
-Product CSV columns: `name,categoryId,sellerId,price,stockQuantity` plus
-optional `description,discountPercent`; all rows are validated and inserted in
-one transaction, up to 1,000 rows, or nothing is imported. User CSV columns:
+Product CSV requires `name,price,stockQuantity` and either `categoryId` or
+`category` (name). Optional columns: `brandId` or `brand`, `description`,
+`discountPercent`, `deliveryDays`, `badge` (`bestseller` or `low_price`) and
+`image1`–`image8` (http(s) links, stored as external images without
+re-uploading). Admin imports take the seller from the request `sellerId` or a
+per-row `sellerId` or `seller` (store name) column; missing categories and
+brands are created, sellers never are. Names match exactly, then
+case-insensitively when unambiguous. Comma, semicolon and tab delimiters and a
+UTF-8 BOM are accepted. All rows are validated and inserted in one transaction,
+up to 1,000 rows, or nothing is imported (created categories and brands roll
+back too); errors list every failing row. User CSV columns:
 `name,email,password` plus optional `isAdmin`; up to 100 rows, existing emails
 are skipped and reported. Exports are attachments capped at 10,000 rows per
 resource; CSV cells that start with `= + - @` are prefixed with `'` so
 spreadsheets do not run them as formulas.
 
-Seller product CSV omits `sellerId`; the authenticated seller is assigned on
-the server. Both product imports are atomic. Bulk actions accept 1–100 unique
+Seller product CSV rejects `sellerId` and `seller`; the authenticated seller is
+assigned on the server, and categories and brands must already exist. Both product imports are atomic. Bulk actions accept 1–100 unique
 product IDs; they fail without changes if any selected product is missing or
 not owned by the seller. Discount replaces the current percentage with an
 integer from 0 to 100. The CMS selects products on the current page.
@@ -340,7 +348,10 @@ and ready image URLs. Neither export includes authentication data or image
 files, and there is no restore function. They are not disaster-recovery
 backups; use separate database and storage backups for recovery.
 
-Migration `0006_banners.sql` adds the `banners` table.
+Migration `0006_banners.sql` adds the `banners` table. Migration
+`0009_external_product_images.sql` stops queueing storage cleanup for imported
+external image links (bucket `external`); it is applied to the local
+databases only.
 
 ### Management screens
 

@@ -1,6 +1,7 @@
 import { cleanup, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { Provider } from "react-redux";
+import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
 import { makeStore } from "@/app/store";
@@ -16,7 +17,13 @@ class RelativeRequest extends Request {
 }
 
 export function setupApiServer() {
-    const server = setupServer();
+    // Reports a session by default so each test's /users/me handler decides
+    // who is signed in.
+    const server = setupServer(
+        http.get(`${api}/api/auth/get-session`, () =>
+            HttpResponse.json({ session: { id: "test-session" } }),
+        ),
+    );
 
     beforeAll(() => {
         server.listen({ onUnhandledFrame: "error" });

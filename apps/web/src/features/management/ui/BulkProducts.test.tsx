@@ -114,6 +114,78 @@ describe.each(["admin", "seller"] as const)("%s bulk products", (mode) => {
     });
 });
 
+it("sends the chosen seller with an admin import and lists row errors", async () => {
+    const sellerId = "00000000-0000-4000-8000-000000000020";
+    const bodies: unknown[] = [];
+    let reject = true;
+    server.use(
+        http.get(`${api}/sellers`, () =>
+            HttpResponse.json([
+                {
+                    id: sellerId,
+                    storeName: "Nest Store",
+                    description: null,
+                    createdAt: "2026-12-01T00:00:00.000Z",
+                    updatedAt: "2026-12-01T00:00:00.000Z",
+                },
+            ]),
+        ),
+        http.post(`${api}/admin/import/products`, async ({ request }) => {
+            bodies.push(await request.json());
+            return reject
+                ? HttpResponse.json(
+                      {
+                          message: "CSV has invalid rows; nothing was imported",
+                          errors: [
+                              {
+                                  row: 3,
+                                  message: 'seller: no seller named "Shop"',
+                              },
+                          ],
+                      },
+                      { status: 400 },
+                  )
+                : HttpResponse.json({
+                      created: 2,
+                      images: 5,
+                      createdCategories: ["Smartphones"],
+                      createdBrands: ["Nothing"],
+                  });
+        }),
+    );
+    renderWithStore(<AdminTransfer />);
+    const person = userEvent.setup();
+    await person.selectOptions(
+        await screen.findByLabelText("Seller"),
+        await screen.findByRole("option", { name: "Nest Store" }),
+    );
+    const csv = "name,category,price,stockQuantity\nPhone,Smartphones,1.00,1";
+    const file = new File([csv], "products.csv", { type: "text/csv" });
+    Object.defineProperty(file, "text", { value: async () => csv });
+    const input = screen.getByLabelText<HTMLInputElement>("CSV file");
+    await person.upload(input, file);
+    const form = input.closest("form");
+    if (!form) throw new Error("Missing CSV form");
+    fireEvent.submit(form);
+    expect(
+        await screen.findByText('Row 3: seller: no seller named "Shop"'),
+    ).toBeTruthy();
+    expect(
+        screen.getByText(/nothing was imported\. Fix the problems/),
+    ).toBeTruthy();
+    expect(bodies[0]).toEqual({ csv, sellerId });
+
+    reject = false;
+    await person.upload(input, file);
+    fireEvent.submit(form);
+    expect(
+        await screen.findByText(
+            "Imported 2. Added 5 image links. New categories: Smartphones. New brands: Nothing.",
+        ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Row 3/)).toBeNull();
+});
+
 it("imports a seller CSV and shows the scoped backup link", async () => {
     const imported = vi.fn<(body: unknown) => void>();
     server.use(

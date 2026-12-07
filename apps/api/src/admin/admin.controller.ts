@@ -33,6 +33,7 @@ import { AdminProductsService } from './admin-products.service';
 import { AdminUsersService } from './admin-users.service';
 import {
   adminCreateProductSchema,
+  adminImportProductsSchema,
   bulkDeleteProductsSchema,
   bulkDiscountProductsSchema,
   adminOrderQuerySchema,
@@ -46,6 +47,7 @@ import {
 } from './admin.schema';
 import type {
   AdminCreateProductInput,
+  AdminImportProductsInput,
   BulkDeleteProductsInput,
   BulkDiscountProductsInput,
   AdminOrderQuery,
@@ -71,9 +73,13 @@ export class AdminController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(WriteOriginGuard)
   importProducts(
-    @Body(new ZodValidationPipe(importCsvSchema)) input: ImportCsvInput,
+    @Body(new ZodValidationPipe(adminImportProductsSchema))
+    input: AdminImportProductsInput,
   ) {
-    return this.data.importProducts(input.csv);
+    return this.data.importProducts(input.csv, {
+      role: 'admin',
+      defaultSellerId: input.sellerId,
+    });
   }
 
   @Post('import/users')
@@ -256,7 +262,10 @@ export class SellerManagementController {
     @Req() request: SellerRequest,
     @Body(new ZodValidationPipe(importCsvSchema)) input: ImportCsvInput,
   ) {
-    return this.data.importProducts(input.csv, requestSellerId(request));
+    return this.data.importProducts(input.csv, {
+      role: 'seller',
+      sellerId: requestSellerId(request),
+    });
   }
 
   @Get('export/backup')

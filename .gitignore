@@ -15,3 +15,5 @@ coverage/
 .claude/
 .cache/
 .mcp-server/
+/CLAUDE.md
+/.impeccable

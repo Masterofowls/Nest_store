@@ -50,9 +50,7 @@ describe('AdminDataService imports', () => {
   });
 
   it('inserts valid product rows in one transaction', async () => {
-    const values = jest.fn<unknown, [unknown[]]>().mockReturnValue({
-      returning: jest.fn().mockResolvedValue([{ id: 'p1' }, { id: 'p2' }]),
-    });
+    const values = jest.fn<Promise<void>, [unknown[]]>().mockResolvedValue();
     transaction.mockImplementation(
       (callback: (tx: unknown) => Promise<unknown>) =>
         callback({ insert: () => ({ values }) }),
@@ -62,8 +60,16 @@ describe('AdminDataService imports', () => {
       `Desk,${CATEGORY_ID},${SELLER_ID},10.00,1,15,Oak desk`,
       `Lamp,${CATEGORY_ID},${SELLER_ID},5.50,0,,`,
     ].join('\n');
-    await expect(service.importProducts(csv)).resolves.toEqual({ created: 2 });
+    await expect(service.importProducts(csv)).resolves.toEqual({
+      created: 2,
+      images: 0,
+      specs: 0,
+      createdCategories: [],
+      createdBrands: [],
+      createdSpecs: [],
+    });
     expect(transaction).toHaveBeenCalledTimes(1);
+    expect(values).toHaveBeenCalledTimes(1);
     expect(values.mock.calls[0][0]).toEqual([
       expect.objectContaining({
         name: 'Desk',
@@ -73,6 +79,56 @@ describe('AdminDataService imports', () => {
       }),
       expect.objectContaining({ name: 'Lamp', stockQuantity: 0 }),
     ]);
+  });
+
+  it('stores image links for the product on the same row, in column order', async () => {
+    const values = jest.fn<Promise<void>, [unknown[]]>().mockResolvedValue();
+    transaction.mockImplementation(
+      (callback: (tx: unknown) => Promise<unknown>) =>
+        callback({ insert: () => ({ values }) }),
+    );
+    const csv = [
+      'name,categoryId,price,stockQuantity,image1,image2',
+      `Desk,${CATEGORY_ID},10.00,1,https://img.example.test/1.jpg,https://img.example.test/2.jpg`,
+    ].join('\n');
+    await expect(
+      service.importProducts(csv, { role: 'seller', sellerId: SELLER_ID }),
+    ).resolves.toMatchObject({ created: 1, images: 2 });
+    const [productRows, imageRows] = values.mock.calls.map((call) => call[0]);
+    const [product] = productRows as { id: string; sellerId: string }[];
+    expect(product.sellerId).toBe(SELLER_ID);
+    const images = imageRows as {
+      productId: string;
+      url: string;
+      bucket: string;
+      path: string;
+      createdAt: Date;
+    }[];
+    expect(images.map((image) => image.url)).toEqual([
+      'https://img.example.test/1.jpg',
+      'https://img.example.test/2.jpg',
+    ]);
+    expect(images.every((image) => image.productId === product.id)).toBe(true);
+    expect(images[0].bucket).toBe('external');
+    expect(images[0].path.startsWith(`external/${product.id}/`)).toBe(true);
+    expect(images[0].createdAt.getTime()).toBeLessThan(
+      images[1].createdAt.getTime(),
+    );
+  });
+
+  it('requires a seller for admin imports before touching the database', async () => {
+    const csv = `name,categoryId,price,stockQuantity\nDesk,${CATEGORY_ID},10.00,1`;
+    await expect(service.importProducts(csv)).rejects.toThrow(
+      'Choose a seller for the import, or add a sellerId or seller column',
+    );
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects seller columns in a seller import', async () => {
+    const csv = `name,categoryId,sellerId,price,stockQuantity\nDesk,${CATEGORY_ID},${SELLER_ID},10.00,1`;
+    await expect(
+      service.importProducts(csv, { role: 'seller', sellerId: SELLER_ID }),
+    ).rejects.toThrow('Unknown CSV columns: sellerId');
   });
 
   it('rejects too many product rows', async () => {

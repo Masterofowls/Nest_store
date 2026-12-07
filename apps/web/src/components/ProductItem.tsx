@@ -8,6 +8,7 @@ import {
     type ProductDetail,
 } from "@/entities/product/model/product.schema";
 import QuantitySelector from "@/features/cart/ui/QuantitySelector";
+import { catalogHref } from "@/features/catalog/model/catalogHref";
 import { attributeValueLabel } from "@/features/compare/ui/Compare";
 import CompareToggle from "@/features/compare/ui/CompareToggle";
 import {
@@ -22,11 +23,13 @@ import CanonicalProductAddress from "./CanonicalProductAddress";
 import FavouriteButton from "./FavouriteButton";
 import ProductPrice from "./ProductPrice";
 import ProductReviews from "./ProductReviews";
+import { canOptimizeImage } from "@/shared/lib/image-hosts";
+import ImageSlider from "@/shared/ui/image-slider/ImageSlider";
 import { badgeLabel, deliveryLabel, reviewCountLabel } from "./productLabels";
 import RecommendationSection from "./RecommendationSection";
 import RecordProductView from "./RecordProductView";
 import ShareProduct from "./ShareProduct";
-import { StarIcon, TruckIcon } from "./StoreIcons";
+import { ChevronRightIcon, StarIcon, TruckIcon } from "./StoreIcons";
 
 type ProductItemProps = {
     productId: string;
@@ -35,16 +38,109 @@ type ProductItemProps = {
 function SellerCard({ sellerId }: { sellerId: string }) {
     const { data: seller } = useGetSellerQuery(sellerId);
     return (
-        <div className="rounded-tile border border-store-border p-4">
-            <p className="text-sm text-store-muted">Seller</p>
-            <p className="font-semibold">{seller?.storeName ?? "Store"}</p>
-            <Link
-                className="mt-1 inline-flex min-h-11 items-center text-sm"
-                href={`/sellers/${sellerId}`}
-            >
-                Seller profile
-            </Link>
+        <Link
+            className="group flex min-h-11 items-center justify-between gap-3 rounded-tile border border-store-border p-4 text-store-ink no-underline transition-colors duration-150 hover:border-store-primary"
+            href={`/sellers/${sellerId}`}
+        >
+            <span>
+                <span className="block text-sm text-store-muted">Seller</span>
+                <span className="block font-semibold group-hover:text-store-primary">
+                    {seller?.storeName ?? "Store"}
+                </span>
+                <span className="block text-sm text-store-muted">
+                    All products from this store
+                </span>
+            </span>
+            <ChevronRightIcon className="size-5 shrink-0 text-store-muted group-hover:text-store-primary" />
+        </Link>
+    );
+}
+
+const KEY_SPEC_COUNT = 4;
+
+function FactRow({
+    label,
+    value,
+    href,
+}: {
+    label: string;
+    value: string;
+    href?: string;
+}) {
+    return (
+        <div className="contents">
+            <dt className="border-b border-store-border py-2 pr-3 text-store-muted">
+                {label}
+            </dt>
+            <dd className="border-b border-store-border py-2">
+                {href ? (
+                    <Link
+                        className="inline-flex min-h-6 items-center gap-1 font-medium"
+                        href={href}
+                    >
+                        {value}
+                        <ChevronRightIcon className="size-4" />
+                    </Link>
+                ) : (
+                    value
+                )}
+            </dd>
         </div>
+    );
+}
+
+// Brand, category, store and the first specifications, each linking to the
+// matching catalog filter or page.
+function ProductFacts({
+    product,
+    categoryName,
+}: {
+    product: ProductDetail;
+    categoryName?: string;
+}) {
+    const { data: seller } = useGetSellerQuery(product.sellerId);
+    const keySpecs = product.attributes.slice(0, KEY_SPEC_COUNT);
+    return (
+        <>
+            <dl className="grid max-w-prose grid-cols-[minmax(0,2fr)_minmax(0,3fr)] text-sm">
+                {product.brand && (
+                    <FactRow
+                        label="Brand"
+                        value={product.brand.name}
+                        href={catalogHref({ brandId: product.brand.id })}
+                    />
+                )}
+                {categoryName && (
+                    <FactRow
+                        label="Category"
+                        value={categoryName}
+                        href={catalogHref({ categoryId: product.categoryId })}
+                    />
+                )}
+                <FactRow
+                    label="Store"
+                    value={seller?.storeName ?? "Store"}
+                    href={`/sellers/${product.sellerId}`}
+                />
+                {keySpecs.map((attribute) => (
+                    <FactRow
+                        key={attribute.slug}
+                        label={attribute.name}
+                        value={attributeValueLabel(attribute)}
+                    />
+                ))}
+            </dl>
+            {product.attributes.length > 0 && (
+                <a
+                    className="mt-2 inline-flex min-h-11 items-center text-sm font-medium"
+                    href="#specs-heading"
+                >
+                    {product.attributes.length > KEY_SPEC_COUNT
+                        ? `All ${product.attributes.length} specifications`
+                        : "Specifications"}
+                </a>
+            )}
+        </>
     );
 }
 
@@ -90,22 +186,55 @@ function VariantPicker({ product }: { product: ProductDetail }) {
 function Specifications({ product }: { product: ProductDetail }) {
     if (product.attributes.length === 0) return null;
     return (
-        <section className="mt-6" aria-labelledby="specs-heading">
-            <h2 id="specs-heading" className="mb-2">
+        <section aria-labelledby="specs-heading" className="scroll-mt-40">
+            <h2 id="specs-heading" className="mb-2 scroll-mt-40">
                 Specifications
             </h2>
-            <dl className="grid max-w-prose grid-cols-[minmax(0,1fr)_minmax(0,1fr)] text-sm">
-                {product.attributes.map((attribute) => (
-                    <div className="contents" key={attribute.slug}>
-                        <dt className="border-b border-store-border py-2 pr-3 text-store-muted">
-                            {attribute.name}
-                        </dt>
-                        <dd className="border-b border-store-border py-2">
-                            {attributeValueLabel(attribute)}
-                        </dd>
-                    </div>
-                ))}
+            <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] text-sm">
+                {product.attributes.map((attribute) => {
+                    const href = catalogHref({
+                        categoryId: product.categoryId,
+                        attribute: {
+                            slug: attribute.slug,
+                            value: attribute.value,
+                        },
+                    });
+                    return (
+                        <FactRow
+                            key={attribute.slug}
+                            label={attribute.name}
+                            value={attributeValueLabel(attribute)}
+                            href={href === "/catalog" ? undefined : href}
+                        />
+                    );
+                })}
             </dl>
+            <p className="mt-2 text-sm text-store-muted">
+                Select a value to see other products with it.
+            </p>
+        </section>
+    );
+}
+
+function Description({ text }: { text: string | null }) {
+    const paragraphs = (text ?? "")
+        .split(/\n+/)
+        .map((paragraph) => paragraph.trim())
+        .filter(Boolean);
+    return (
+        <section aria-labelledby="description-heading">
+            <h2 id="description-heading" className="mb-2">
+                Description
+            </h2>
+            {paragraphs.length > 0 ? (
+                paragraphs.map((paragraph) => (
+                    <p className="mb-3 max-w-prose" key={paragraph}>
+                        {paragraph}
+                    </p>
+                ))
+            ) : (
+                <p className="text-store-muted">No description provided.</p>
+            )}
         </section>
     );
 }
@@ -131,7 +260,6 @@ export default function ProductItem({ productId }: ProductItemProps) {
     });
     const imageIndex =
         selectedImage.productId === productId ? selectedImage.index : 0;
-    const currentImage = images?.[imageIndex] ?? images?.[0];
     const [selection, setSelection] = useState({ productId, quantity: 1 });
     const quantity = selection.productId === productId ? selection.quantity : 1;
     function setQuantity(nextQuantity: number) {
@@ -156,9 +284,12 @@ export default function ProductItem({ productId }: ProductItemProps) {
             {product && (
                 <article>
                     {product.brand && (
-                        <p className="mb-1 text-sm font-semibold text-store-muted">
+                        <Link
+                            className="mb-1 inline-flex min-h-6 items-center text-sm font-semibold text-store-muted hover:text-store-primary"
+                            href={catalogHref({ brandId: product.brand.id })}
+                        >
                             {product.brand.name}
-                        </p>
+                        </Link>
                     )}
                     <h1 className="mb-2">{product.name}</h1>
                     <div className="mb-6 flex flex-wrap items-center gap-3 text-sm text-store-muted">
@@ -198,7 +329,7 @@ export default function ProductItem({ productId }: ProductItemProps) {
                                         {images.map((image, index) => (
                                             <li key={image.id}>
                                                 <button
-                                                    className={`relative size-16 overflow-hidden rounded-tile p-0 ${index === imageIndex ? "ring-2 ring-store-primary" : ""}`}
+                                                    className={`relative size-16 overflow-hidden rounded-tile p-0 transition-shadow duration-150 ${index === imageIndex ? "ring-2 ring-store-primary" : ""}`}
                                                     type="button"
                                                     aria-pressed={
                                                         index === imageIndex
@@ -216,7 +347,11 @@ export default function ProductItem({ productId }: ProductItemProps) {
                                                         alt=""
                                                         fill
                                                         sizes="64px"
-                                                        unoptimized
+                                                        unoptimized={
+                                                            !canOptimizeImage(
+                                                                image.url,
+                                                            )
+                                                        }
                                                         className="object-cover"
                                                     />
                                                 </button>
@@ -224,16 +359,30 @@ export default function ProductItem({ productId }: ProductItemProps) {
                                         ))}
                                     </ul>
                                 )}
-                                <div className="relative aspect-square flex-1 overflow-hidden rounded-panel bg-store-tile">
-                                    {currentImage ? (
-                                        <Image
-                                            src={currentImage.url}
-                                            alt={`Image of ${product.name}`}
-                                            fill
+                                <div className="relative w-full overflow-hidden rounded-panel sm:flex-1 bg-store-tile max-lg:h-[min(calc(100vw-2rem),60dvh)] lg:aspect-square">
+                                    {images && images.length > 0 ? (
+                                        <ImageSlider
+                                            variant="gallery"
+                                            images={images.map(
+                                                (image, index) => ({
+                                                    url: image.url,
+                                                    alt:
+                                                        index === 0
+                                                            ? `Image of ${product.name}`
+                                                            : `${product.name}, photo ${index + 1}`,
+                                                }),
+                                            )}
+                                            label={`Photos of ${product.name}`}
                                             sizes="(max-width: 1024px) 100vw, 480px"
-                                            unoptimized
-                                            loading="eager"
-                                            className="object-cover"
+                                            eager
+                                            priority
+                                            index={imageIndex}
+                                            onIndexChange={(index) =>
+                                                setSelectedImage({
+                                                    productId,
+                                                    index,
+                                                })
+                                            }
                                         />
                                     ) : isLoadingImages ? (
                                         <output className="flex h-full items-center justify-center">
@@ -321,11 +470,15 @@ export default function ProductItem({ productId }: ProductItemProps) {
                             <h2 id="about-heading" className="mb-2">
                                 About this product
                             </h2>
-                            <p className="max-w-prose">
-                                {product.description ??
-                                    "No description provided."}
-                            </p>
-                            <Specifications product={product} />
+                            <ProductFacts
+                                product={product}
+                                categoryName={
+                                    categories?.find(
+                                        (category) =>
+                                            category.id === product.categoryId,
+                                    )?.name
+                                }
+                            />
                             <div className="mt-6">
                                 <ShareProduct
                                     productId={product.id}
@@ -334,6 +487,11 @@ export default function ProductItem({ productId }: ProductItemProps) {
                                 />
                             </div>
                         </section>
+                    </div>
+
+                    <div className="mt-10 grid gap-10 border-t border-store-border pt-8 lg:grid-cols-2">
+                        <Description text={product.description} />
+                        <Specifications product={product} />
                     </div>
 
                     <ProductReviews

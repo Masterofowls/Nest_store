@@ -1,4 +1,10 @@
-import { CsvFormatError, csvRecords, parseCsv, toCsv } from './csv';
+import {
+  CsvFormatError,
+  csvRecords,
+  detectDelimiter,
+  parseCsv,
+  toCsv,
+} from './csv';
 
 describe('parseCsv', () => {
   it('reads quoted fields, escaped quotes, CRLF, and a BOM', () => {
@@ -86,5 +92,27 @@ describe('toCsv', () => {
       ['a', 'b'],
       ['x\ny', 'p,q'],
     ]);
+  });
+});
+
+describe('delimiters', () => {
+  it.each([
+    ['name,price\nDesk,1', ','],
+    ['name;price\nDesk;1,50', ';'],
+    ['name\tprice\nDesk\t1', '\t'],
+    ['"a;b",c\n1,2', ','],
+    ['﻿name;price', ';'],
+  ])('detects the delimiter of %j', (text, expected) => {
+    expect(detectDelimiter(text)).toBe(expected);
+  });
+
+  it('reads semicolon files with decimal commas', () => {
+    expect(
+      csvRecords(
+        'name;price;note\nDesk;10,50;"a; b"',
+        ['name', 'price'],
+        ['note'],
+      ),
+    ).toEqual([{ name: 'Desk', price: '10,50', note: 'a; b' }]);
   });
 });

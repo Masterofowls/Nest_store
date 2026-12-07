@@ -14,11 +14,17 @@ import {
 } from './marketplace.fixtures';
 import { NotFoundException } from '@nestjs/common';
 
+// HTTP responses serialize createdAt to an ISO string.
+const productBody = JSON.parse(JSON.stringify(productFixture)) as Record<
+  string,
+  unknown
+>;
+
 describe('AppController (e2e)', () => {
   let app: NestExpressApplication;
   const products = {
     findAll: jest.fn(),
-    getOrThrow: jest.fn(),
+    findDetail: jest.fn(),
     postProduct: jest.fn(),
     patchProduct: jest.fn(),
     deleteProduct: jest.fn(),
@@ -28,7 +34,7 @@ describe('AppController (e2e)', () => {
   beforeEach(async () => {
     jest.resetAllMocks();
     products.findAll.mockResolvedValue([productFixture]);
-    products.getOrThrow.mockResolvedValue(productFixture);
+    products.findDetail.mockResolvedValue(productFixture);
     products.postProduct.mockResolvedValue(productFixture);
     products.patchProduct.mockResolvedValue(productFixture);
     products.deleteProduct.mockResolvedValue(undefined);
@@ -75,7 +81,7 @@ describe('AppController (e2e)', () => {
       .get('/products')
       .expect(200)
       .expect('Content-Type', /json/)
-      .expect([productFixture]);
+      .expect([productBody]);
   });
 
   it('/products?search=key (GET) returns search and product', () => {
@@ -83,7 +89,7 @@ describe('AppController (e2e)', () => {
       .get('/products?search=key')
       .expect(200)
       .expect('Content-Type', /json/)
-      .expect([productFixture])
+      .expect([productBody])
       .expect(() =>
         expect(products.findAll).toHaveBeenCalledWith({
           search: 'key',
@@ -107,11 +113,11 @@ describe('AppController (e2e)', () => {
       .get(`/products/${productFixture.id}`)
       .expect(200)
       .expect('Content-Type', /json/)
-      .expect(productFixture);
+      .expect(productBody);
   });
 
   it('/products/missing (GET) returns error for missing product', () => {
-    products.getOrThrow.mockRejectedValue(
+    products.findDetail.mockRejectedValue(
       new NotFoundException('Product not found'),
     );
     return request(app.getHttpServer())
@@ -130,7 +136,7 @@ describe('AppController (e2e)', () => {
       .get('/products?page=1&limit=1')
       .expect(200)
       .expect('Content-Type', /json/)
-      .expect([productFixture])
+      .expect([productBody])
       .expect(() =>
         expect(products.findAll).toHaveBeenCalledWith({ page: 1, limit: 1 }),
       );
@@ -141,7 +147,7 @@ describe('AppController (e2e)', () => {
       .get('/products?page=2&limit=1')
       .expect(200)
       .expect('Content-Type', /json/)
-      .expect([productFixture])
+      .expect([productBody])
       .expect(() =>
         expect(products.findAll).toHaveBeenCalledWith({ page: 2, limit: 1 }),
       );
@@ -187,7 +193,7 @@ describe('AppController (e2e)', () => {
       .get('/products?search=mouse&page=1&limit=1')
       .expect(200)
       .expect('Content-Type', /json/)
-      .expect([productFixture])
+      .expect([productBody])
       .expect(() =>
         expect(products.findAll).toHaveBeenCalledWith({
           search: 'mouse',
@@ -298,7 +304,7 @@ describe('AppController (e2e)', () => {
       .send({ name: ' Compact Keyboard  ' })
       .expect(200)
       .expect('Content-Type', /json/)
-      .expect(productFixture)
+      .expect(productBody)
       .expect(() =>
         expect(products.patchProduct).toHaveBeenCalledWith(
           { name: 'Compact Keyboard' },
@@ -366,7 +372,7 @@ describe('AppController (e2e)', () => {
       productFixture.id,
       sellerFixture.id,
     );
-    products.getOrThrow.mockRejectedValue(
+    products.findDetail.mockRejectedValue(
       new NotFoundException('Product not found'),
     );
     await request(app.getHttpServer())

@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import {
     productHref,
@@ -11,6 +10,7 @@ import {
     useGetProductRatingsQuery,
 } from "@/shared/api/baseApi";
 import TileCartControl from "@/features/cart/ui/TileCartControl";
+import ImageSlider from "@/shared/ui/image-slider/ImageSlider";
 import ProductPrice from "./ProductPrice";
 import { badgeLabel, deliveryLabel, reviewCountLabel } from "./productLabels";
 import { StarIcon } from "./StoreIcons";
@@ -22,11 +22,13 @@ const LOW_STOCK_LIMIT = 10;
 type ProductTileProps = {
     product: Product;
     imageLoading?: boolean;
+    imagePriority?: boolean;
 };
 
 export default function ProductTile({
     product,
     imageLoading = false,
+    imagePriority = false,
 }: ProductTileProps) {
     const {
         data: images,
@@ -34,7 +36,7 @@ export default function ProductTile({
         isError: isImageError,
         refetch: refetchImages,
     } = useGetProductImagesQuery(product.id, {
-        skip: product.imageUrl !== undefined,
+        skip: product.imageUrls !== undefined || product.imageUrl !== undefined,
     });
     const {
         data: ratings,
@@ -44,7 +46,10 @@ export default function ProductTile({
     } = useGetProductRatingsQuery(product.id, {
         skip: product.ratingCount !== undefined,
     });
-    const imageUrl = product.imageUrl ?? images?.[0]?.url;
+    const imageUrls =
+        product.imageUrls ??
+        (product.imageUrl ? [product.imageUrl] : images?.map((i) => i.url)) ??
+        [];
     const isLowStock =
         product.stockQuantity > 0 && product.stockQuantity <= LOW_STOCK_LIMIT;
     // Without server stats (e.g. recommendations), fall back to the newest
@@ -55,18 +60,27 @@ export default function ProductTile({
         product.stockQuantity > 0 ? deliveryLabel(product.deliveryDays) : null;
 
     return (
-        <article className="relative flex h-full flex-col gap-2">
+        <article className="group relative flex h-full flex-col gap-2">
             <div className="relative aspect-square overflow-hidden rounded-tile bg-store-tile">
-                {imageUrl ? (
-                    <Image
-                        src={imageUrl}
-                        alt={`Image of ${product.name}`}
-                        fill
-                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 240px"
-                        unoptimized
-                        loading={imageLoading ? "eager" : "lazy"}
-                        className="object-cover"
-                    />
+                {imageUrls.length > 0 ? (
+                    // Sits above the card-wide title link so swipes and arrow
+                    // clicks reach the slider; each slide links to the product.
+                    <div className="relative z-[1] h-full">
+                        <ImageSlider
+                            images={imageUrls.map((url, index) => ({
+                                url,
+                                alt:
+                                    index === 0
+                                        ? `Image of ${product.name}`
+                                        : `${product.name}, photo ${index + 1}`,
+                            }))}
+                            label={`Photos of ${product.name}`}
+                            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 240px"
+                            href={productHref(product)}
+                            eager={imageLoading}
+                            priority={imagePriority}
+                        />
+                    </div>
                 ) : isLoadingImages ? (
                     <output className="flex h-full items-center justify-center p-3 text-sm text-store-muted">
                         Loading product image...
@@ -90,7 +104,7 @@ export default function ProductTile({
                     </p>
                 )}
                 {badge && (
-                    <span className="absolute top-0 left-0 bg-store-ink px-2 py-1 text-xs font-medium text-white">
+                    <span className="absolute top-0 left-0 z-[2] bg-store-ink px-2 py-1 text-xs font-medium text-white">
                         {badge}
                     </span>
                 )}

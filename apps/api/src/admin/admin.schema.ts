@@ -50,6 +50,13 @@ export const importCsvSchema = z.strictObject({
   csv: z.string().min(1).max(MAX_IMPORT_CHARACTERS),
 });
 export type ImportCsvInput = z.infer<typeof importCsvSchema>;
+// sellerId is used for rows that do not name a seller themselves.
+export const adminImportProductsSchema = importCsvSchema.extend({
+  sellerId: z.uuid().optional(),
+});
+export type AdminImportProductsInput = z.infer<
+  typeof adminImportProductsSchema
+>;
 
 const bulkIds = z
   .array(z.uuid())

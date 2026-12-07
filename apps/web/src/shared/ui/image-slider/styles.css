@@ -1,0 +1,139 @@
+.image-slider {
+    position: relative;
+    height: 100%;
+    width: 100%;
+}
+
+.image-slider__track {
+    display: flex;
+    height: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+}
+
+.image-slider__track::-webkit-scrollbar {
+    display: none;
+}
+
+.image-slider__slide {
+    position: relative;
+    flex: 0 0 100%;
+    height: 100%;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+}
+
+.image-slider__link {
+    display: block;
+    height: 100%;
+}
+
+.image-slider__image {
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity var(--motion-medium) var(--ease-out-store);
+}
+
+.image-slider__image[data-loaded="true"] {
+    opacity: 1;
+}
+
+/* Overrides the base button look so the arrows sit on the photo. */
+.image-slider .image-slider__arrow {
+    position: absolute;
+    top: 50%;
+    z-index: 2;
+    min-height: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-store-surface) 88%, transparent);
+    color: var(--color-store-ink);
+    translate: 0 -50%;
+    transition:
+        opacity var(--motion-quick) var(--ease-out-store),
+        background-color var(--motion-quick) var(--ease-out-store);
+}
+
+.image-slider .image-slider__arrow:hover:not(:disabled) {
+    background: var(--color-store-surface);
+}
+
+.image-slider .image-slider__arrow:disabled {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.image-slider__arrow--previous {
+    left: 0.5rem;
+}
+
+.image-slider__arrow--next {
+    right: 0.5rem;
+}
+
+.image-slider__position {
+    position: absolute;
+    bottom: 0.5rem;
+    left: 50%;
+    z-index: 2;
+    display: flex;
+    gap: 0.625rem;
+    translate: -50% 0;
+    pointer-events: none;
+}
+
+.image-slider__position span {
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-store-ink) 30%, transparent);
+    transition:
+        transform var(--motion-medium) var(--ease-out-store),
+        background-color var(--motion-medium) var(--ease-out-store);
+}
+
+.image-slider__position span[data-active="true"] {
+    transform: scaleX(2.25);
+    background: var(--color-store-ink);
+}
+
+/* Tile arrows appear only for mouse users, while the pointer is over the
+   card; touch users swipe. */
+.image-slider[data-variant="tile"] .image-slider__arrow {
+    display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .image-slider[data-variant="tile"] .image-slider__arrow {
+        display: inline-flex;
+        opacity: 0;
+    }
+
+    .group:hover
+        .image-slider[data-variant="tile"]
+        .image-slider__arrow:not(:disabled) {
+        opacity: 1;
+    }
+}
+
+.image-slider[data-variant="gallery"] .image-slider__track:focus-visible {
+    outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .image-slider__image,
+    .image-slider .image-slider__arrow,
+    .image-slider__position span {
+        transition: none;
+    }
+}
+
+/* The product page thumbnails already show which photo is active. */
+.image-slider[data-variant="gallery"] .image-slider__position {
+    display: none;
+}

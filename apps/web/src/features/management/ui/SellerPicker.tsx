@@ -3,7 +3,13 @@
 import { useState } from "react";
 import { useManagementSellersQuery } from "../api/management-api";
 
-export default function SellerPicker() {
+export default function SellerPicker({
+    required = true,
+    emptyLabel = "Select seller",
+}: {
+    required?: boolean;
+    emptyLabel?: string;
+}) {
     const [page, setPage] = useState(1);
     const [selected, setSelected] = useState("");
     const query = useManagementSellersQuery(page);
@@ -18,9 +24,9 @@ export default function SellerPicker() {
                     name="sellerId"
                     value={selected}
                     onChange={(event) => setSelected(event.target.value)}
-                    required
+                    required={required}
                 >
-                    <option value="">Select seller</option>
+                    <option value="">{emptyLabel}</option>
                     {selected && !hasSelected && (
                         <option value={selected}>{selected}</option>
                     )}

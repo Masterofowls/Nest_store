@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { canOptimizeImage } from "@/shared/lib/image-hosts";
 import { usePublicBannersQuery } from "../api/management-api";
 
 export default function PublicBanners() {
@@ -35,7 +36,7 @@ export default function PublicBanners() {
                                 alt=""
                                 fill
                                 sizes="(max-width: 768px) 85vw, 50vw"
-                                unoptimized
+                                unoptimized={!canOptimizeImage(banner.imageUrl)}
                                 className="object-cover"
                             />
                         )}

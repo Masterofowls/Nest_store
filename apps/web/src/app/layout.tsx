@@ -8,7 +8,7 @@ import MobileTabBar from "@/components/MobileTabBar";
 import StoreProvider from "./StoreProvider";
 
 export const metadata: Metadata = {
-    title: "Online Store",
+    title: { default: "Online Store", template: "%s | Online Store" },
     description: "Browse products from independent sellers.",
 };
 

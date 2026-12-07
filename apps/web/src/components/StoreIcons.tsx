@@ -112,3 +112,19 @@ export function StarIcon(props: IconProps) {
         </IconFrame>
     );
 }
+
+export function ChevronLeftIcon(props: IconProps) {
+    return (
+        <IconFrame {...props}>
+            <path d="m15 6-6 6 6 6" />
+        </IconFrame>
+    );
+}
+
+export function ChevronRightIcon(props: IconProps) {
+    return (
+        <IconFrame {...props}>
+            <path d="m9 6 6 6-6 6" />
+        </IconFrame>
+    );
+}

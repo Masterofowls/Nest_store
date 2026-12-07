@@ -38,7 +38,8 @@ export default function ProductList({ title = "Products" }: ProductListProps) {
                         <li className="min-w-0" key={product.id}>
                             <ProductTile
                                 product={product}
-                                imageLoading={index === 0}
+                                imageLoading={index < 4}
+                                imagePriority={index === 0}
                             />
                         </li>
                     ))}

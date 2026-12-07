@@ -15,7 +15,11 @@ type TileFavouriteToggleProps = {
 };
 
 const toggleClass =
-    "absolute top-0 right-0 z-10 inline-flex size-11 items-center justify-center rounded-none border-0 bg-transparent p-0 text-store-ink hover:bg-store-surface hover:text-store-sale";
+    "absolute top-0 right-0 z-10 inline-flex size-11 items-center justify-center rounded-none border-0 bg-transparent p-0 text-store-ink transition-[opacity,color,background-color] duration-150 hover:bg-store-surface hover:text-store-sale";
+// Mouse users see the heart while the card is hovered or focused; touch
+// screens cannot hover, so it always shows there. A saved product keeps it.
+const revealOnHoverClass =
+    "pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100 focus-visible:opacity-100";
 
 export default function TileFavouriteToggle({
     productId,
@@ -33,7 +37,7 @@ export default function TileFavouriteToggle({
     if (!user) {
         return (
             <Link
-                className={toggleClass}
+                className={`${toggleClass} ${revealOnHoverClass}`}
                 href="/login"
                 aria-label={`Sign in to save ${productName}`}
             >
@@ -44,7 +48,7 @@ export default function TileFavouriteToggle({
 
     return (
         <button
-            className={`${toggleClass} ${favourite ? "text-store-sale" : ""}`}
+            className={`${toggleClass} ${favourite ? "text-store-sale" : revealOnHoverClass}`}
             type="button"
             aria-pressed={Boolean(favourite)}
             aria-label={`Save ${productName} to favourites`}

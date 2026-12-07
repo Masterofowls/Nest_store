@@ -94,6 +94,77 @@ afterAll(() => {
 });
 
 describe("ProductItem", () => {
+    it("links brand, category, store and specification values to their pages", async () => {
+        mockProductDetails();
+        const brandId = "00000000-0000-4000-8000-000000000004";
+        server.use(
+            http.get(`${origin}/backend/products/${productId}`, () =>
+                HttpResponse.json({
+                    ...product,
+                    description: "Hot-swappable switches.\nAluminium case.",
+                    brand: { id: brandId, name: "Keychron" },
+                    attributes: [
+                        {
+                            slug: "layout",
+                            name: "Layout",
+                            type: "text",
+                            unit: null,
+                            value: "75%",
+                        },
+                        {
+                            slug: "weight",
+                            name: "Weight",
+                            type: "number",
+                            unit: "g",
+                            value: "880",
+                        },
+                    ],
+                }),
+            ),
+            http.get(`${origin}/backend/sellers/${sellerId}`, () =>
+                HttpResponse.json({
+                    id: sellerId,
+                    storeName: "Key Shop",
+                    description: null,
+                    createdAt: timestamp,
+                    updatedAt: timestamp,
+                }),
+            ),
+        );
+        renderProductItem();
+
+        const about = await screen.findByRole("region", {
+            name: "About this product",
+        });
+        expect(
+            within(about)
+                .getByRole("link", { name: "Keychron" })
+                .getAttribute("href"),
+        ).toBe(`/catalog?brands=${brandId}`);
+        expect(
+            (
+                await within(about).findByRole("link", { name: "Keyboards" })
+            ).getAttribute("href"),
+        ).toBe(`/catalog?category=${categoryId}`);
+        expect(
+            (
+                await within(about).findByRole("link", { name: "Key Shop" })
+            ).getAttribute("href"),
+        ).toBe(`/sellers/${sellerId}`);
+        expect(within(about).getByText("880 g")).not.toBeNull();
+
+        const specs = screen.getByRole("region", { name: "Specifications" });
+        expect(
+            within(specs)
+                .getByRole("link", { name: "880 g" })
+                .getAttribute("href"),
+        ).toBe(`/catalog?category=${categoryId}&attrs=weight%3A880`);
+        const description = screen.getByRole("region", {
+            name: "Description",
+        });
+        expect(within(description).getByText("Aluminium case.")).not.toBeNull();
+    });
+
     it("loads the selected product and its image and reviews", async () => {
         let requestedProductId = "";
         mockProductDetails();

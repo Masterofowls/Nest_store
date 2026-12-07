@@ -170,6 +170,7 @@ type ListedProduct = Omit<Product, 'createdAt'> & {
   ratingCount: number;
   brand: { id: string; name: string } | null;
   imageUrl: string | null;
+  imageUrls: string[];
 };
 
 async function createApiCategory(
@@ -809,6 +810,7 @@ describe('Seller profiles and owned products through Nest', () => {
           .replace(/^-|-$/g, '')}-${id.slice(-8)}`,
         brand: null,
         imageUrl: null,
+        imageUrls: [],
         createdAt: (response.body as { createdAt: string }).createdAt,
         averageRating: null,
         ratingCount: 0,

@@ -96,20 +96,38 @@ describe('Admin controllers', () => {
       .post('/admin/import/users')
       .send({ csv: 'b' })
       .expect(200);
-    expect(data.importProducts).toHaveBeenCalledWith('a');
+    expect(data.importProducts).toHaveBeenCalledWith('a', {
+      role: 'admin',
+      defaultSellerId: undefined,
+    });
     expect(data.importUsers).toHaveBeenCalledWith('b');
   });
 
-  it.each([{}, { csv: '' }, { csv: 'a', extra: 1 }])(
-    'rejects import body %j',
-    async (body) => {
-      await request(app.getHttpServer())
-        .post('/admin/import/products')
-        .send(body)
-        .expect(400);
-      expect(data.importProducts).not.toHaveBeenCalled();
-    },
-  );
+  it('passes the chosen default seller to a product import', async () => {
+    data.importProducts.mockResolvedValue({ created: 1 });
+    const sellerId = '00000000-0000-4000-8000-000000000009';
+    await request(app.getHttpServer())
+      .post('/admin/import/products')
+      .send({ csv: 'a', sellerId })
+      .expect(200);
+    expect(data.importProducts).toHaveBeenCalledWith('a', {
+      role: 'admin',
+      defaultSellerId: sellerId,
+    });
+  });
+
+  it.each([
+    {},
+    { csv: '' },
+    { csv: 'a', extra: 1 },
+    { csv: 'a', sellerId: 'not-a-uuid' },
+  ])('rejects import body %j', async (body) => {
+    await request(app.getHttpServer())
+      .post('/admin/import/products')
+      .send(body)
+      .expect(400);
+    expect(data.importProducts).not.toHaveBeenCalled();
+  });
 
   it('exports JSON as an attachment', async () => {
     data.exportResource.mockResolvedValue({

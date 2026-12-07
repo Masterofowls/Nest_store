@@ -85,11 +85,25 @@ const statsSchema = z.object({
     pendingOrders: z.number(),
     revenue: z.string(),
 });
+const importRowMessageSchema = z.object({
+    row: z.number(),
+    message: z.string(),
+});
+
 const importResultSchema = z.object({
     created: z.number(),
-    skipped: z
-        .array(z.object({ row: z.number(), message: z.string() }))
-        .optional(),
+    images: z.number().optional(),
+    createdCategories: z.array(z.string()).optional(),
+    createdBrands: z.array(z.string()).optional(),
+    specs: z.number().optional(),
+    createdSpecs: z.array(z.string()).optional(),
+    skipped: z.array(importRowMessageSchema).optional(),
+});
+
+// Body of a rejected import: a summary plus, for invalid rows, row messages.
+export const importErrorSchema = z.object({
+    message: z.union([z.string(), z.array(z.string())]).optional(),
+    errors: z.array(importRowMessageSchema).optional(),
 });
 
 export type ManagedProduct = z.infer<typeof productSchema>;
@@ -480,12 +494,13 @@ const managementApi = baseApi.injectEndpoints({
                 resource: "products" | "users";
                 csv: string;
                 role?: "admin" | "seller";
+                sellerId?: string;
             }
         >({
-            query: ({ resource, csv, role = "admin" }) => ({
+            query: ({ resource, csv, role = "admin", sellerId }) => ({
                 url: `${role}/import/${resource}`,
                 method: "POST",
-                body: { csv },
+                body: sellerId ? { csv, sellerId } : { csv },
             }),
             transformResponse: (value: unknown) =>
                 parseResponse(importResultSchema, value, "import"),

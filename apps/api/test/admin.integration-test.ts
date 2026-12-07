@@ -42,6 +42,8 @@ let app: NestExpressApplication;
 let emails: string[] = [];
 let categoryIds: string[] = [];
 let bannerIds: string[] = [];
+let brandIds: string[] = [];
+let attributeSlugs: string[] = [];
 
 async function account(prefix = 'admin-it') {
   const email = `${prefix}-${randomUUID()}@example.test`;
@@ -140,6 +142,8 @@ beforeEach(() => {
   emails = [];
   categoryIds = [];
   bannerIds = [];
+  brandIds = [];
+  attributeSlugs = [];
 });
 
 afterEach(async () => {
@@ -155,6 +159,14 @@ afterEach(async () => {
     await db
       .delete(schema.categories)
       .where(inArray(schema.categories.id, categoryIds));
+  }
+  if (brandIds.length > 0) {
+    await db.delete(schema.brands).where(inArray(schema.brands.id, brandIds));
+  }
+  if (attributeSlugs.length > 0) {
+    await db
+      .delete(schema.attributes)
+      .where(inArray(schema.attributes.slug, attributeSlugs));
   }
 });
 
@@ -389,7 +401,14 @@ describe('Admin API with real Better Auth and local PostgreSQL', () => {
       csv: `name,categoryId,sellerId,price,stockQuantity\n${valid}\nImported B,${category.id},${seller.id},2.00,0`,
     })
       .expect(200)
-      .expect({ created: 2 });
+      .expect({
+        created: 2,
+        images: 0,
+        specs: 0,
+        createdCategories: [],
+        createdBrands: [],
+        createdSpecs: [],
+      });
 
     const newEmail = `admin-import-${randomUUID()}@example.test`;
     emails.push(newEmail);
@@ -400,6 +419,224 @@ describe('Admin API with real Better Auth and local PostgreSQL', () => {
       created: 1,
       skipped: [{ row: 3, message: `${actor.email} already exists` }],
     });
+  });
+
+  it('imports named categories, brands, sellers and image links', async () => {
+    const actor = await admin();
+    const { seller, category } = await catalogue();
+    const suffix = randomUUID();
+    const newCategory = `Import category ${suffix}`;
+    const brand = `Import brand ${suffix}`;
+    const csv = [
+      'name;category;brand;seller;price;stockQuantity;deliveryDays;badge;image1;image2',
+      `Named A;${category.name.toUpperCase()};${brand};${seller.storeName};10.00;2;5;bestseller;https://images.example.test/a1.jpg;https://images.example.test/a2.jpg`,
+      `Named B;${newCategory};${brand.toLowerCase()};;3.50;1;;;;`,
+    ].join('\n');
+
+    await write('post', '/admin/import/products', actor.cookie, {
+      csv: csv.replace(seller.storeName, 'No such store'),
+      sellerId: seller.id,
+    })
+      .expect(400)
+      .expect(({ body }) => {
+        expect(body).toMatchObject({
+          errors: [
+            { row: 2, message: 'seller: no seller named "No such store"' },
+          ],
+        });
+      });
+    const [rolledBack] = await db
+      .select()
+      .from(schema.categories)
+      .where(eq(schema.categories.name, newCategory));
+    expect(rolledBack).toBeUndefined();
+
+    const imported = await write(
+      'post',
+      '/admin/import/products',
+      actor.cookie,
+      {
+        csv,
+        sellerId: seller.id,
+      },
+    ).expect(200);
+    expect(imported.body).toEqual({
+      created: 2,
+      images: 2,
+      specs: 0,
+      createdCategories: [newCategory],
+      createdBrands: [brand],
+      createdSpecs: [],
+    });
+    const [createdCategory] = await db
+      .select()
+      .from(schema.categories)
+      .where(eq(schema.categories.name, newCategory));
+    const [createdBrand] = await db
+      .select()
+      .from(schema.brands)
+      .where(eq(schema.brands.name, brand));
+    if (!createdCategory || !createdBrand) throw new Error('Missing import');
+    categoryIds.push(createdCategory.id);
+    brandIds.push(createdBrand.id);
+
+    const rows = await db
+      .select()
+      .from(schema.products)
+      .where(eq(schema.products.sellerId, seller.id));
+    const named = rows.filter((row) => row.name.startsWith('Named'));
+    expect(named).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'Named A',
+          categoryId: category.id,
+          brandId: createdBrand.id,
+          deliveryDays: 5,
+          badge: 'bestseller',
+        }),
+        expect.objectContaining({
+          name: 'Named B',
+          categoryId: createdCategory.id,
+          brandId: createdBrand.id,
+          badge: null,
+        }),
+      ]),
+    );
+    const productA = named.find((row) => row.name === 'Named A');
+    if (!productA) throw new Error('Missing Named A');
+    const images = await db
+      .select()
+      .from(schema.productImages)
+      .where(eq(schema.productImages.productId, productA.id))
+      .orderBy(schema.productImages.createdAt);
+    expect(
+      images.map((image) => [image.url, image.bucket, image.status]),
+    ).toEqual([
+      ['https://images.example.test/a1.jpg', 'external', 'ready'],
+      ['https://images.example.test/a2.jpg', 'external', 'ready'],
+    ]);
+
+    await db
+      .delete(schema.productImages)
+      .where(eq(schema.productImages.id, images[0].id));
+    expect(
+      await db.$count(
+        schema.storageCleanup,
+        eq(schema.storageCleanup.path, images[0].path),
+      ),
+    ).toBe(0);
+  });
+
+  it('requires existing categories and brands in seller imports', async () => {
+    const { owner, seller, category } = await catalogue();
+    await write('post', '/seller/import/products', owner.cookie, {
+      csv: `name,category,brand,price,stockQuantity\nSeller named,${category.name},Unknown brand ${randomUUID()},4.00,1\nSeller missing,Unknown category,,4.00,1`,
+    })
+      .expect(400)
+      .expect(({ body }) => {
+        expect(body).toMatchObject({
+          errors: [
+            {
+              row: 2,
+              message: expect.stringMatching(
+                /^brand: no brand named/,
+              ) as unknown,
+            },
+            {
+              row: 3,
+              message: 'category: no category named "Unknown category"',
+            },
+          ],
+        });
+      });
+    await write('post', '/seller/import/products', owner.cookie, {
+      csv: `name,category,price,stockQuantity,image1\nSeller named,${category.name},4.00,1,https://images.example.test/s.jpg`,
+    })
+      .expect(200)
+      .expect({
+        created: 1,
+        images: 1,
+        specs: 0,
+        createdCategories: [],
+        createdBrands: [],
+        createdSpecs: [],
+      });
+    expect(
+      await db.$count(schema.products, eq(schema.products.sellerId, seller.id)),
+    ).toBe(2);
+  });
+
+  it('imports spec columns as product attributes', async () => {
+    const actor = await admin();
+    const { owner, seller, category } = await catalogue();
+    const tag = randomUUID().slice(0, 8);
+    const storage = `storage-${tag}`;
+    const chip = `chip-${tag}`;
+    attributeSlugs.push(storage, chip);
+    const header = `name,categoryId,price,stockQuantity,spec:Storage ${tag} (GB),spec:Chip ${tag}`;
+
+    const imported = await write(
+      'post',
+      '/admin/import/products',
+      actor.cookie,
+      {
+        csv: `${header}
+Spec A,${category.id},5.00,1,256,A17 Pro
+Spec B,${category.id},5.00,1,128.5,`,
+        sellerId: seller.id,
+      },
+    ).expect(200);
+    expect(imported.body).toMatchObject({
+      created: 2,
+      specs: 3,
+      createdSpecs: [`Storage ${tag}`, `Chip ${tag}`],
+    });
+    const created = await db
+      .select()
+      .from(schema.attributes)
+      .where(inArray(schema.attributes.slug, attributeSlugs));
+    expect(
+      Object.fromEntries(
+        created.map((row) => [row.slug, [row.type, row.unit]]),
+      ),
+    ).toEqual({ [storage]: ['number', 'GB'], [chip]: ['text', null] });
+    const values = await db
+      .select({ valueNumber: schema.productAttributeValues.valueNumber })
+      .from(schema.productAttributeValues)
+      .where(
+        inArray(
+          schema.productAttributeValues.attributeId,
+          created.filter((row) => row.slug === storage).map((row) => row.id),
+        ),
+      );
+    expect(values.map((row) => Number(row.valueNumber)).sort()).toEqual([
+      128.5, 256,
+    ]);
+
+    await write('post', '/admin/import/products', actor.cookie, {
+      csv: `${header}
+Spec C,${category.id},5.00,1,lots,A18`,
+      sellerId: seller.id,
+    })
+      .expect(400)
+      .expect(({ body }) => {
+        expect(body).toMatchObject({
+          errors: [
+            { row: 2, message: `spec:Storage ${tag} (GB): must be a number` },
+          ],
+        });
+      });
+
+    await write('post', '/seller/import/products', owner.cookie, {
+      csv: `name,category,price,stockQuantity,spec:Unknown ${tag}
+Seller spec,${category.name},4.00,1,x`,
+    })
+      .expect(400)
+      .expect(({ body }) => {
+        expect(JSON.stringify(body)).toContain(
+          `Unknown specifications: spec:Unknown ${tag}`,
+        );
+      });
   });
 
   it('imports seller CSV into the signed-in store and rejects foreign ownership and invalid rows', async () => {
@@ -423,7 +660,14 @@ describe('Admin API with real Better Auth and local PostgreSQL', () => {
     }).expect(400);
     await write('post', '/seller/import/products', owner.cookie, { csv })
       .expect(200)
-      .expect({ created: 1 });
+      .expect({
+        created: 1,
+        images: 0,
+        specs: 0,
+        createdCategories: [],
+        createdBrands: [],
+        createdSpecs: [],
+      });
     const rows = await db
       .select()
       .from(schema.products)

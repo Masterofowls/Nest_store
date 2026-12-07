@@ -35,6 +35,7 @@ const listedRow = {
   ratingCount: 2,
   brandName: null as string | null,
   imageUrl: null,
+  imageUrls: [] as string[],
 };
 const listedProduct = {
   ...product,
@@ -42,6 +43,7 @@ const listedProduct = {
   ratingCount: 2,
   brand: null,
   imageUrl: null,
+  imageUrls: [] as string[],
 };
 
 describe('ProductsService database operations', () => {

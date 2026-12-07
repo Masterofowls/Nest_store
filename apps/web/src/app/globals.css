@@ -32,6 +32,14 @@
 }
 
 @layer base {
+    /* Motion answers a user action: quick for state changes, medium for
+       content moving into view. */
+    :root {
+        --motion-quick: 150ms;
+        --motion-medium: 250ms;
+        --ease-out-store: cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+
     body {
         @apply bg-store-background font-sans text-store-ink antialiased;
     }
@@ -49,7 +57,7 @@
     }
 
     a {
-        @apply text-store-primary hover:text-store-primary-hover;
+        @apply text-store-primary transition-colors duration-150 hover:text-store-primary-hover;
     }
 
     button {
@@ -83,5 +91,16 @@
 
     button:disabled {
         cursor: not-allowed;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        ::before,
+        ::after {
+            transition-duration: 0.01ms !important;
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            scroll-behavior: auto !important;
+        }
     }
 }

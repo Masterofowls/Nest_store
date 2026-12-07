@@ -1,12 +1,45 @@
 export class CsvFormatError extends Error {}
 
-export function parseCsv(text: string): string[][] {
+export type CsvDelimiter = ',' | ';' | '\t';
+const DELIMITERS: readonly CsvDelimiter[] = [',', ';', '\t'];
+
+function stripBom(text: string): string {
+  return text.startsWith('\uFEFF') ? text.slice(1) : text;
+}
+
+// Spreadsheet apps in many locales save CSV with ";" because "," is their
+// decimal separator, so the header row decides which delimiter a file uses.
+export function detectDelimiter(text: string): CsvDelimiter {
+  const counts = new Map<CsvDelimiter, number>(DELIMITERS.map((d) => [d, 0]));
+  let quoted = false;
+  for (const char of stripBom(text)) {
+    if (char === '"') quoted = !quoted;
+    else if (!quoted && (char === '\n' || char === '\r')) break;
+    else if (!quoted && counts.has(char as CsvDelimiter)) {
+      counts.set(
+        char as CsvDelimiter,
+        (counts.get(char as CsvDelimiter) ?? 0) + 1,
+      );
+    }
+  }
+  let best: CsvDelimiter = ',';
+  for (const delimiter of DELIMITERS) {
+    if ((counts.get(delimiter) ?? 0) > (counts.get(best) ?? 0))
+      best = delimiter;
+  }
+  return best;
+}
+
+export function parseCsv(
+  text: string,
+  delimiter: CsvDelimiter = ',',
+): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
   let quoted = false;
   let fieldStarted = false;
-  const input = text.startsWith('\uFEFF') ? text.slice(1) : text;
+  const input = stripBom(text);
 
   for (let index = 0; index < input.length; index++) {
     const char = input[index];
@@ -31,7 +64,7 @@ export function parseCsv(text: string): string[][] {
       }
       quoted = true;
       fieldStarted = true;
-    } else if (char === ',') {
+    } else if (char === delimiter) {
       row.push(field);
       field = '';
       fieldStarted = false;
@@ -62,7 +95,7 @@ export function csvRecords(
   required: readonly string[],
   optional: readonly string[] = [],
 ): Record<string, string>[] {
-  const [header, ...body] = parseCsv(text);
+  const [header, ...body] = parseCsv(text, detectDelimiter(text));
   if (!header) {
     throw new CsvFormatError('CSV is empty');
   }

@@ -20,6 +20,8 @@ export const productSchema = z.object({
     // Present (possibly null) on list and detail reads, so a tile can skip
     // its own image request.
     imageUrl: z.string().nullable().optional(),
+    // List reads include up to five ready image URLs for card sliders.
+    imageUrls: z.array(z.string()).optional(),
 });
 
 const attributeTypeSchema = z.enum(["text", "number", "boolean"]);

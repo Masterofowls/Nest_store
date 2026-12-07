@@ -55,6 +55,12 @@ const firstImageUrl = sql.raw(
   `(select "product_images"."url" from "product_images" where "product_images"."product_id" = "products"."id" and "product_images"."status" = 'ready' order by "product_images"."created_at", "product_images"."id" limit 1)`,
 ) as SQL<string | null>;
 
+// Card sliders show up to this many images per listed product.
+const LISTED_IMAGE_LIMIT = 5;
+const imageUrlList = sql.raw(
+  `array(select "product_images"."url" from "product_images" where "product_images"."product_id" = "products"."id" and "product_images"."status" = 'ready' order by "product_images"."created_at", "product_images"."id" limit ${LISTED_IMAGE_LIMIT})`,
+) as SQL<string[]>;
+
 const colorValue = sql.raw(
   `(select "product_attribute_values"."value_text" from "product_attribute_values" inner join "attributes" on "attributes"."id" = "product_attribute_values"."attribute_id" where "product_attribute_values"."product_id" = "products"."id" and "attributes"."slug" = 'color')`,
 ) as SQL<string | null>;
@@ -64,6 +70,7 @@ type ProductRow = typeof products.$inferSelect & {
   ratingCount: number;
   brandName: string | null;
   imageUrl: string | null;
+  imageUrls: string[];
 };
 
 function toListedProduct({ averageRating, brandName, ...product }: ProductRow) {
@@ -350,6 +357,7 @@ export class ProductsService {
       ratingCount: sql<number>`coalesce(${ratingStats.ratingCount}, 0)`,
       brandName: brands.name,
       imageUrl: firstImageUrl,
+      imageUrls: imageUrlList,
     };
   }
 

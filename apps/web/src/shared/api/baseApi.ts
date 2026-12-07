@@ -79,6 +79,13 @@ export const baseApi = createApi({
     endpoints: (builder) => ({
         getCurrentUser: builder.query<CurrentUser | null, void>({
             async queryFn(_arg, _api, _extraOptions, baseQuery) {
+                // Better Auth answers 200 with null for signed-out visitors,
+                // which avoids a 401 from /users/me on every page. If the
+                // session check fails, /users/me still decides.
+                const session = await baseQuery("api/auth/get-session");
+                if (!session.error && session.data === null) {
+                    return { data: null };
+                }
                 const result = await baseQuery("users/me");
                 if (result.error) {
                     return result.error.status === 401
