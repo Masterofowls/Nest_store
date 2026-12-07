@@ -160,7 +160,65 @@ describe("seller CMS", () => {
         );
         await person.click(screen.getByRole("button", { name: "Save store" }));
         expect(await screen.findByText("Store profile saved.")).toBeTruthy();
+        await person.click(
+            await screen.findByRole("button", { name: /^Products/ }),
+        );
         expect(await screen.findByText("No products found.")).toBeTruthy();
+    });
+
+    it("opens on a stock overview and switches CMS sections", async () => {
+        const empty = makeProduct({ name: "Empty keyboard", stockQuantity: 0 });
+        const plenty = makeProduct({
+            id: "00000000-0000-4000-8000-000000000099",
+            name: "Full keyboard",
+            stockQuantity: 40,
+            discountPercent: 10,
+        });
+        server.use(
+            http.get(`${api}/users/me`, () => HttpResponse.json(user)),
+            http.get(`${api}/sellers/me`, () => HttpResponse.json(seller)),
+            http.get(`${api}/categories`, () => HttpResponse.json([])),
+            http.get(`${api}/products`, () =>
+                HttpResponse.json([empty, plenty]),
+            ),
+        );
+        renderWithStore(<SellerDashboard />);
+        const person = userEvent.setup();
+
+        expect(
+            await screen.findByRole("heading", { level: 1, name: "Overview" }),
+        ).toBeTruthy();
+        const lowList = within(
+            await screen.findByRole("region", { name: "Running low" }),
+        );
+        expect(lowList.getByText("Empty keyboard")).toBeTruthy();
+        expect(lowList.queryByText("Full keyboard")).toBeNull();
+        expect(
+            screen
+                .getByRole("button", { name: "Overview" })
+                .getAttribute("aria-current"),
+        ).toBe("page");
+        expect(
+            screen.getByRole("button", { name: /^Products/ }).textContent,
+        ).toContain("2");
+        expect(
+            screen
+                .getByRole("link", { name: "View your store page" })
+                .getAttribute("href"),
+        ).toBe(`/sellers/${seller.id}`);
+
+        await person.click(
+            screen.getByRole("button", { name: "Import and export" }),
+        );
+        expect(
+            screen.getByRole("heading", {
+                level: 1,
+                name: "Import and export",
+            }),
+        ).toBeTruthy();
+        expect(
+            screen.getByRole("heading", { name: "Import CSV" }),
+        ).toBeTruthy();
     });
 
     it("edits a product through the seller route and refreshes the list", async () => {
@@ -192,8 +250,11 @@ describe("seller CMS", () => {
         );
         renderWithStore(<SellerDashboard />);
         const person = userEvent.setup();
-        const row = (await screen.findByText(/Mechanical Keyboard/)).closest(
-            "li",
+        await person.click(
+            await screen.findByRole("button", { name: /^Products/ }),
+        );
+        const row = (await screen.findByText("Mechanical Keyboard")).closest(
+            "tr",
         );
         if (!row) throw new Error("Missing product row");
         await person.click(within(row).getByRole("button", { name: "Edit" }));
@@ -207,6 +268,6 @@ describe("seller CMS", () => {
         expect(mutation).toHaveBeenCalledWith(
             expect.objectContaining({ name: "Updated keyboard" }),
         );
-        expect(await screen.findByText(/Updated keyboard —/)).toBeTruthy();
+        expect(await screen.findByText("Updated keyboard")).toBeTruthy();
     });
 });

@@ -28,8 +28,11 @@ function countLabel(count: number, singular: string, plural: string) {
 
 export default function AdminTransfer({
     mode = "admin",
+    showHeading = true,
 }: {
     mode?: "admin" | "seller";
+    // Pages that already title the section hide this heading.
+    showHeading?: boolean;
 }) {
     const [resource, setResource] = useState<"products" | "users">("products");
     const [message, setMessage] = useState("");
@@ -96,96 +99,98 @@ export default function AdminTransfer({
         }
     }
     return (
-        <section className="my-4">
-            <h2>Import and export</h2>
-            <h3>Import CSV</h3>
-            <p>Product columns:</p>
-            <ul>
-                <li>
-                    Required: name, price, stockQuantity, and category (name) or
-                    categoryId.
-                </li>
-                <li>
-                    Optional: brand or brandId, description, discountPercent,
-                    deliveryDays, badge (bestseller or low_price), image1 to
-                    image8 (http or https links).
-                </li>
-                <li>
-                    Specifications: one column per attribute named spec:Name or
-                    spec:Name (unit), for example spec:Storage (GB) or
-                    spec:Chip. Empty cells are skipped.
-                </li>
-                <li>
-                    {mode === "admin"
-                        ? "Missing categories, brands and specifications are created; a specification with only numbers becomes a number field. Set the seller below, or per row with a seller (store name) or sellerId column."
-                        : "Categories, brands and specifications must already exist."}
-                </li>
-            </ul>
-            <p>
-                Comma, semicolon and tab separated files are accepted. Each file
-                is imported completely or not at all.
-            </p>
-            {mode === "admin" && (
+        <section className="my-4 space-y-5" aria-label="Import and export">
+            {showHeading && <h2>Import and export</h2>}
+            <div className="rounded-tile border border-store-border bg-store-surface p-5">
+                <h3>Import CSV</h3>
+                <p>Product columns:</p>
+                <ul>
+                    <li>
+                        Required: name, price, stockQuantity, and category
+                        (name) or categoryId.
+                    </li>
+                    <li>
+                        Optional: brand or brandId, description,
+                        discountPercent, deliveryDays, badge (bestseller or
+                        low_price), image1 to image8 (http or https links).
+                    </li>
+                    <li>
+                        Specifications: one column per attribute named spec:Name
+                        or spec:Name (unit), for example spec:Storage (GB) or
+                        spec:Chip. Empty cells are skipped.
+                    </li>
+                    <li>
+                        {mode === "admin"
+                            ? "Missing categories, brands and specifications are created; a specification with only numbers becomes a number field. Set the seller below, or per row with a seller (store name) or sellerId column."
+                            : "Categories, brands and specifications must already exist."}
+                    </li>
+                </ul>
                 <p>
-                    Users: name, email, password; optional isAdmin. Existing
-                    emails are skipped.
+                    Comma, semicolon and tab separated files are accepted. Each
+                    file is imported completely or not at all.
                 </p>
-            )}
-            <form
-                className="my-4 flex flex-wrap items-end gap-3 rounded-panel bg-store-surface p-4"
-                onSubmit={(event) => void submit(event)}
-            >
                 {mode === "admin" && (
-                    <label>
-                        Import type{" "}
-                        <select
-                            value={resource}
-                            onChange={(event) =>
-                                setResource(
-                                    event.target.value === "users"
-                                        ? "users"
-                                        : "products",
-                                )
-                            }
-                        >
-                            <option value="products">Products</option>
-                            <option value="users">Users</option>
-                        </select>
-                    </label>
-                )}{" "}
-                {mode === "admin" && resource === "products" && (
-                    <SellerPicker
-                        required={false}
-                        emptyLabel="Use the seller column in the file"
-                    />
-                )}{" "}
-                <label>
-                    CSV file{" "}
-                    <input
-                        className="max-w-full"
-                        type="file"
-                        name="file"
-                        accept=".csv,text/csv"
-                        required
-                    />
-                </label>{" "}
-                <button
-                    className="border-0 bg-store-primary text-white hover:bg-store-primary-hover"
-                    disabled={state.isLoading}
-                >
-                    {state.isLoading ? "Importing…" : "Import"}
-                </button>
-            </form>
-            <output aria-live="polite" className="block">
-                {message}
-                {details.length > 0 && (
-                    <ul>
-                        {details.map((line) => (
-                            <li key={line}>{line}</li>
-                        ))}
-                    </ul>
+                    <p>
+                        Users: name, email, password; optional isAdmin. Existing
+                        emails are skipped.
+                    </p>
                 )}
-            </output>
+                <form
+                    className="my-4 flex flex-wrap items-end gap-3 rounded-tile bg-store-tile p-4"
+                    onSubmit={(event) => void submit(event)}
+                >
+                    {mode === "admin" && (
+                        <label>
+                            Import type{" "}
+                            <select
+                                value={resource}
+                                onChange={(event) =>
+                                    setResource(
+                                        event.target.value === "users"
+                                            ? "users"
+                                            : "products",
+                                    )
+                                }
+                            >
+                                <option value="products">Products</option>
+                                <option value="users">Users</option>
+                            </select>
+                        </label>
+                    )}{" "}
+                    {mode === "admin" && resource === "products" && (
+                        <SellerPicker
+                            required={false}
+                            emptyLabel="Use the seller column in the file"
+                        />
+                    )}{" "}
+                    <label>
+                        CSV file{" "}
+                        <input
+                            className="max-w-full"
+                            type="file"
+                            name="file"
+                            accept=".csv,text/csv"
+                            required
+                        />
+                    </label>{" "}
+                    <button
+                        className="border-0 bg-store-primary text-white hover:bg-store-primary-hover"
+                        disabled={state.isLoading}
+                    >
+                        {state.isLoading ? "Importing…" : "Import"}
+                    </button>
+                </form>
+                <output aria-live="polite" className="block">
+                    {message}
+                    {details.length > 0 && (
+                        <ul>
+                            {details.map((line) => (
+                                <li key={line}>{line}</li>
+                            ))}
+                        </ul>
+                    )}
+                </output>
+            </div>
             {mode === "admin" && (
                 <>
                     <h3>Export</h3>
@@ -218,20 +223,22 @@ export default function AdminTransfer({
                     </ul>
                 </>
             )}
-            <h3>Backup</h3>
-            <p>
-                {mode === "seller"
-                    ? "Downloads your store profile, products, categories and image links. Image files are not included."
-                    : "Downloads store data, including image links. Authentication credentials and image files are not included."}{" "}
-                This export cannot restore the database.
-            </p>
-            <a
-                className="inline-flex min-h-11 items-center rounded-control border border-store-border bg-store-surface px-4 font-semibold"
-                href={`/backend/${mode}/export/backup`}
-                download
-            >
-                Download JSON backup
-            </a>
+            <div className="rounded-tile border border-store-border bg-store-surface p-5">
+                <h3>Backup</h3>
+                <p>
+                    {mode === "seller"
+                        ? "Downloads your store profile, products, categories and image links. Image files are not included."
+                        : "Downloads store data, including image links. Authentication credentials and image files are not included."}{" "}
+                    This export cannot restore the database.
+                </p>
+                <a
+                    className="inline-flex min-h-11 items-center rounded-control border border-store-border bg-store-surface px-4 font-semibold"
+                    href={`/backend/${mode}/export/backup`}
+                    download
+                >
+                    Download JSON backup
+                </a>
+            </div>
         </section>
     );
 }

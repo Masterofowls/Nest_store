@@ -61,6 +61,7 @@ describe.each(["admin", "seller"] as const)("%s product form", (role) => {
             />,
         );
         const person = userEvent.setup();
+        await person.click(screen.getByRole("button", { name: "Add product" }));
         await person.type(screen.getByLabelText("Name"), "Mechanical Keyboard");
         await person.selectOptions(
             await screen.findByLabelText("Category"),
@@ -131,6 +132,7 @@ describe.each(["admin", "seller"] as const)("%s product form", (role) => {
             />,
         );
         const person = userEvent.setup();
+        await person.click(screen.getByRole("button", { name: "Add product" }));
         const image = screen.getByLabelText<HTMLInputElement>(/Product image/);
         await person.upload(
             image,
@@ -172,8 +174,8 @@ describe.each(["admin", "seller"] as const)("%s product form", (role) => {
                 sellerId={role === "seller" ? seller.id : undefined}
             />,
         );
-        const row = (await screen.findByText(/Mechanical Keyboard —/)).closest(
-            "li",
+        const row = (await screen.findByText("Mechanical Keyboard")).closest(
+            "tr",
         );
         if (!row) throw new Error("Missing product row");
         await userEvent.click(
@@ -209,8 +211,8 @@ describe.each(["admin", "seller"] as const)("%s product form", (role) => {
             />,
         );
         const person = userEvent.setup();
-        const row = (await screen.findByText(/Mechanical Keyboard —/)).closest(
-            "li",
+        const row = (await screen.findByText("Mechanical Keyboard")).closest(
+            "tr",
         );
         if (!row) throw new Error("Missing product row");
         await person.click(within(row).getByRole("button", { name: "Edit" }));
