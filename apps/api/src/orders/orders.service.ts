@@ -11,6 +11,7 @@ import type { StoreTransaction } from '../cart/cart-lock';
 import { quantitySchema } from '../cart/cart.schema';
 import { ZodValidationPipe } from '../common/pipes/zod-validation/zod-validation.pipe';
 import { cancelOrderSchema, checkoutKeySchema } from './order.schema';
+import type { CheckoutDetails } from './order.schema';
 import type { OrderQuery } from './order.schema';
 import { decimalAmount, discountedCents } from './order-money';
 
@@ -49,7 +50,12 @@ export class OrdersService {
     };
   }
 
-  checkout(userId: string, key: string) {
+  checkout(
+    userId: string,
+    key: string,
+    itemIds?: string[],
+    details: CheckoutDetails = {},
+  ) {
     const checkoutKey = new ZodValidationPipe(checkoutKeySchema).transform(key);
     return this.database.db.transaction(async (tx) => {
       const cart = await lockUserCart(tx, userId);
@@ -64,9 +70,19 @@ export class OrdersService {
       const items = await tx
         .select()
         .from(cartItems)
-        .where(eq(cartItems.cartId, cart.id))
+        .where(
+          and(
+            eq(cartItems.cartId, cart.id),
+            itemIds ? inArray(cartItems.id, itemIds) : undefined,
+          ),
+        )
         .orderBy(asc(cartItems.productId));
       if (!items.length) throw new ConflictException('Cart is empty');
+      if (itemIds && items.length !== itemIds.length) {
+        throw new ConflictException(
+          'Some selected items are no longer in the cart',
+        );
+      }
 
       // Every checkout and cancellation acquires product locks in the same order.
       const lockedProducts = await tx
@@ -116,6 +132,8 @@ export class OrdersService {
           checkoutKey,
           status: 'pending',
           totalAmount,
+          ...deliveryColumns(details.delivery),
+          ...paymentColumns(details.payment),
         })
         .returning();
       if (!order) throw new Error('Order insert did not return an order');
@@ -131,7 +149,15 @@ export class OrdersService {
           })
           .where(eq(products.id, item.productId));
       }
-      await tx.delete(cartItems).where(eq(cartItems.cartId, cart.id));
+      await tx.delete(cartItems).where(
+        and(
+          eq(cartItems.cartId, cart.id),
+          inArray(
+            cartItems.id,
+            items.map((item) => item.id),
+          ),
+        ),
+      );
       await tx
         .update(carts)
         .set({ updatedAt: new Date() })
@@ -198,7 +224,12 @@ export class OrdersService {
       }
       const [cancelled] = await tx
         .update(orders)
-        .set({ status: 'cancelled', updatedAt: new Date() })
+        .set({
+          status: 'cancelled',
+          // Simulated refund of a test payment.
+          paymentStatus: order.paymentStatus === 'paid' ? 'refunded' : 'unpaid',
+          updatedAt: new Date(),
+        })
         .where(
           and(
             eq(orders.id, order.id),
@@ -223,4 +254,27 @@ export class OrdersService {
       .orderBy(asc(orderItems.id));
     return { ...order, items };
   }
+}
+
+function deliveryColumns(delivery: CheckoutDetails['delivery']) {
+  if (!delivery) return {};
+  return {
+    deliveryMethod: delivery.method,
+    deliveryAddress: delivery.address,
+    deliveryLat: delivery.lat.toFixed(6),
+    deliveryLng: delivery.lng.toFixed(6),
+  };
+}
+
+// Card and SBP payments are simulated and always succeed; cash is paid on
+// delivery, so the order stays unpaid.
+function paymentColumns(payment: CheckoutDetails['payment']) {
+  if (!payment) return {};
+  if (payment.method === 'cash') return { paymentMethod: 'cash' };
+  return {
+    paymentMethod: payment.method,
+    paymentStatus: 'paid',
+    paidAt: new Date(),
+    cardLast4: payment.method === 'card' ? payment.cardLast4 : null,
+  };
 }

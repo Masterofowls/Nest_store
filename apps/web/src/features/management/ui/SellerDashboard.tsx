@@ -13,6 +13,13 @@ import {
 import Products from "./Products";
 import AdminTransfer from "./AdminTransfer";
 import CmsShell, { type CmsSection } from "./cms/CmsShell";
+import {
+    BoxIcon,
+    ExternalLinkIcon,
+    GridIcon,
+    StoreIcon,
+    TransferIcon,
+} from "@/components/StoreIcons";
 
 type Section = "overview" | "products" | "store" | "transfer";
 
@@ -21,6 +28,13 @@ const sectionTitles: Record<Section, string> = {
     products: "Products",
     store: "Store profile",
     transfer: "Import and export",
+};
+
+const sectionDescriptions: Record<Section, string> = {
+    overview: "Stock levels across your products.",
+    products: "Add, edit and discount the products buyers see.",
+    store: "The name and description on your public store page.",
+    transfer: "Move products in and out of your store with CSV files.",
 };
 
 // The overview reads the first page of the seller's products; the API caps a
@@ -47,10 +61,10 @@ function useSellerProductSummary(sellerId: string | undefined) {
 
 function Overview({
     sellerId,
-    onOpenProducts,
+    onOpen,
 }: {
     sellerId: string;
-    onOpenProducts: () => void;
+    onOpen: (section: Section) => void;
 }) {
     const { query, products, capped, countLabel } =
         useSellerProductSummary(sellerId);
@@ -70,7 +84,10 @@ function Overview({
         .slice(0, 8);
     const figures = [
         { label: "Products", value: countLabel ?? "0" },
-        { label: "Out of stock", value: String(outOfStock.length) },
+        {
+            label: "Out of stock",
+            value: String(outOfStock.length),
+        },
         {
             label: `Low stock (under ${lowStock})`,
             value: String(
@@ -89,14 +106,12 @@ function Overview({
     ];
     return (
         <div className="space-y-5">
-            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-tile border border-store-border bg-store-border sm:grid-cols-4">
-                {figures.map((figure) => (
-                    <div className="bg-store-surface p-5" key={figure.label}>
-                        <dt className="text-sm text-store-muted">
-                            {figure.label}
-                        </dt>
-                        <dd className="mt-1 text-2xl font-semibold tabular-nums">
-                            {figure.value}
+            <dl className="m-0 grid grid-cols-2 gap-px overflow-hidden rounded-tile border border-store-border bg-store-border sm:grid-cols-4">
+                {figures.map(({ label, value }) => (
+                    <div className="bg-store-surface p-5" key={label}>
+                        <dt className="text-sm text-store-muted">{label}</dt>
+                        <dd className="m-0 mt-2 text-2xl font-semibold tabular-nums">
+                            {value}
                         </dd>
                     </div>
                 ))}
@@ -117,7 +132,7 @@ function Overview({
                     <button
                         type="button"
                         className="text-sm"
-                        onClick={onOpenProducts}
+                        onClick={() => onOpen("products")}
                     >
                         Manage products
                     </button>
@@ -230,16 +245,33 @@ export default function SellerDashboard() {
     const store = seller.data;
     const sections: CmsSection<Section>[] = store
         ? [
-              { id: "overview", label: sectionTitles.overview },
+              {
+                  id: "overview",
+                  label: sectionTitles.overview,
+                  icon: GridIcon,
+                  group: "Dashboard",
+              },
               {
                   id: "products",
                   label: sectionTitles.products,
                   badge: summary.countLabel,
+                  icon: BoxIcon,
+                  group: "Catalog",
               },
-              { id: "store", label: sectionTitles.store },
-              { id: "transfer", label: sectionTitles.transfer },
+              {
+                  id: "transfer",
+                  label: sectionTitles.transfer,
+                  icon: TransferIcon,
+                  group: "Catalog",
+              },
+              {
+                  id: "store",
+                  label: sectionTitles.store,
+                  icon: StoreIcon,
+                  group: "Settings",
+              },
           ]
-        : [{ id: "store", label: "Create your store" }];
+        : [{ id: "store", label: "Create your store", icon: StoreIcon }];
     const current: Section = store ? section : "store";
 
     const profileForm = (
@@ -302,6 +334,23 @@ export default function SellerDashboard() {
                 current={current}
                 onSelect={setSection}
                 title={store ? sectionTitles[current] : "Create your store"}
+                description={store ? sectionDescriptions[current] : undefined}
+                user={{
+                    name: session.data.name,
+                    email: session.data.email,
+                    image: session.data.image,
+                }}
+                action={
+                    store && current === "overview" ? (
+                        <Link
+                            className="inline-flex min-h-11 items-center gap-2 rounded-control border border-store-border bg-store-surface px-4 font-medium"
+                            href={`/sellers/${store.id}`}
+                        >
+                            Open store page
+                            <ExternalLinkIcon className="size-4" />
+                        </Link>
+                    ) : undefined
+                }
                 footerLink={
                     store
                         ? {
@@ -312,10 +361,7 @@ export default function SellerDashboard() {
                 }
             >
                 {current === "overview" && store && (
-                    <Overview
-                        sellerId={store.id}
-                        onOpenProducts={() => setSection("products")}
-                    />
+                    <Overview sellerId={store.id} onOpen={setSection} />
                 )}
                 {current === "products" && store && (
                     <Products

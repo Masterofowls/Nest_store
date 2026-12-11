@@ -1,7 +1,19 @@
 import { z } from 'zod';
-import { paginationSchema } from '../common/pagination.schema';
+import { paginationFields } from '../common/pagination.schema';
 
-export const favouriteQuerySchema = paginationSchema;
+export const favouriteSorts = [
+  'newest',
+  'oldest',
+  'price_asc',
+  'price_desc',
+  'name',
+  'discount',
+] as const;
+export const favouriteQuerySchema = z.strictObject({
+  ...paginationFields,
+  sort: z.enum(favouriteSorts).default('newest'),
+  inStock: z.enum(['true', 'false']).optional(),
+});
 export const createFavouriteSchema = z.strictObject({
   productId: z.uuid(),
 });

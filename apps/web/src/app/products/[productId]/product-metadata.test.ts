@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProductDetail } from "@/entities/product/model/product.schema";
 import {
+    productBreadcrumbs,
     productMetaDescription,
     productStructuredData,
     serializeStructuredData,
@@ -72,4 +73,22 @@ it("escapes angle brackets in serialized data", () => {
     expect(serializeStructuredData({ name: "</script>" })).toBe(
         '{"name":"\u003c/script>"}',
     );
+});
+
+describe("productBreadcrumbs", () => {
+    it("links home, catalog and the product's canonical path", () => {
+        const data = productBreadcrumbs(
+            { ...product, slug: "nothing-phone-1" },
+            "https://shop.example",
+        );
+        expect(data.itemListElement.map((item) => item.item)).toEqual([
+            "https://shop.example/",
+            "https://shop.example/catalog",
+            "https://shop.example/products/nothing-phone-1",
+        ]);
+        expect(data.itemListElement[2]).toMatchObject({
+            position: 3,
+            name: "Nothing Phone (1)",
+        });
+    });
 });

@@ -23,6 +23,8 @@ import { SessionGuard } from '../src/auth/guards/session/session.guard';
 import type { Environment } from '../src/config/env.schema';
 import { CategoriesModule } from '../src/categories/categories.module';
 import { ImagesModule } from '../src/images/images.module';
+import { QuestionsModule } from '../src/questions/questions.module';
+import { RatingsModule } from '../src/ratings/ratings.module';
 import { StorageService } from '../src/images/storage.service';
 import sharp from 'sharp';
 import { ServiceUnavailableException } from '@nestjs/common';
@@ -219,6 +221,8 @@ beforeAll(async () => {
       ProductsModule,
       CategoriesModule,
       ImagesModule,
+      RatingsModule,
+      QuestionsModule,
     ],
     controllers: [AdminProbeController],
   })
@@ -863,6 +867,51 @@ describe('Seller profiles and owned products through Nest', () => {
       .get(`/products/old-name-${items[2].id.slice(-8)}`)
       .expect(200)
       .expect({ ...items[2], attributes: [], variants: [] });
+    const variantGroupId = randomUUID();
+    // Variant responses read the shared "color" and "size" attributes.
+    const [color] = await client<{ id: string; created: boolean }[]>`
+      INSERT INTO attributes (name, slug, type) VALUES ('Colour', 'color', 'text')
+      ON CONFLICT (slug) DO UPDATE SET slug = excluded.slug
+      RETURNING id, (xmax = 0) AS created`;
+    const [size] = await client<{ id: string; created: boolean }[]>`
+      INSERT INTO attributes (name, slug, type) VALUES ('Size', 'size', 'number')
+      ON CONFLICT (slug) DO UPDATE SET slug = excluded.slug
+      RETURNING id, (xmax = 0) AS created`;
+    try {
+      await client`UPDATE products SET variant_group_id = ${variantGroupId} WHERE id IN (${items[0].id}, ${items[1].id})`;
+      await client`
+        INSERT INTO product_attribute_values (product_id, attribute_id, value_text, value_number)
+        VALUES (${items[0].id}, ${color.id}, 'Blue', NULL),
+               (${items[0].id}, ${size.id}, NULL, 42.000),
+               (${items[1].id}, ${color.id}, 'Red', NULL)`;
+      const detail = await request(app.getHttpServer())
+        .get(`/products/${items[0].id}`)
+        .expect(200);
+      const { variants } = detail.body as {
+        variants: { id: string; color: string | null; size?: string | null }[];
+      };
+      expect(
+        variants
+          .map(({ id, color: variantColor, size: variantSize }) => ({
+            id,
+            color: variantColor,
+            size: variantSize,
+          }))
+          .sort((left, right) => left.id.localeCompare(right.id)),
+      ).toEqual(
+        [
+          { id: items[0].id, color: 'Blue', size: '42' },
+          { id: items[1].id, color: 'Red', size: null },
+        ].sort((left, right) => left.id.localeCompare(right.id)),
+      );
+    } finally {
+      await client`UPDATE products SET variant_group_id = NULL WHERE variant_group_id = ${variantGroupId}`;
+      await client`DELETE FROM product_attribute_values WHERE product_id IN (${items[0].id}, ${items[1].id})`;
+      for (const attribute of [color, size]) {
+        if (attribute.created)
+          await client`DELETE FROM attributes WHERE id = ${attribute.id}`;
+      }
+    }
     await request(app.getHttpServer())
       .get(`/sellers?search=${encodeURIComponent(seller.storeName)}&limit=1`)
       .expect(200)
@@ -1412,6 +1461,162 @@ describe('Categories through Nest', () => {
         .set('Origin', 'http://localhost:3000')
         .expect(201)
         .expect({ removed: 1 });
+    });
+
+    it('attaches review photos for the review author and lists them per product', async () => {
+      const { productId, bytes } = await fixture();
+      const reviewer = await signedInBuyer();
+      const other = await signedInBuyer();
+      const rating = await request(app.getHttpServer())
+        .post('/ratings')
+        .set('Cookie', reviewer.cookie)
+        .set('Origin', 'http://localhost:3000')
+        .send({ productId, score: 5, comment: 'Solid keys' })
+        .expect(201);
+      const ratingId = responseId(rating);
+      expect(rating.body).toMatchObject({ images: [] });
+
+      await request(app.getHttpServer())
+        .post(`/ratings/${ratingId}/images`)
+        .attach('file', bytes, 'photo.png')
+        .expect(401);
+      await request(app.getHttpServer())
+        .post(`/ratings/${ratingId}/images`)
+        .set('Cookie', other.cookie)
+        .set('Origin', 'http://localhost:3000')
+        .attach('file', bytes, 'photo.png')
+        .expect(404);
+      await request(app.getHttpServer())
+        .post(`/ratings/${ratingId}/images`)
+        .set('Cookie', reviewer.cookie)
+        .set('Origin', 'http://localhost:3000')
+        .attach('file', Buffer.from('not an image'), 'photo.png')
+        .expect(400);
+
+      const uploaded = await request(app.getHttpServer())
+        .post(`/ratings/${ratingId}/images`)
+        .set('Cookie', reviewer.cookie)
+        .set('Origin', 'http://localhost:3000')
+        .attach('file', bytes, 'photo.png')
+        .expect(201);
+      const imageId = responseId(uploaded);
+      const path = `ratings/${ratingId}/${imageId}.webp`;
+      expect(storage.upload).toHaveBeenCalledWith(path, expect.any(Buffer));
+      const url = `https://storage.example.test/${path}`;
+      expect(uploaded.body).toMatchObject({ id: imageId, ratingId, url });
+      expect(uploaded.body).not.toHaveProperty('path');
+
+      const reviews = await request(app.getHttpServer())
+        .get(`/products/${productId}/ratings`)
+        .expect(200);
+      expect(reviews.body).toMatchObject([
+        { id: ratingId, images: [{ id: imageId, url }] },
+      ]);
+      await request(app.getHttpServer())
+        .get(`/products/${productId}/review-images`)
+        .expect(200)
+        .expect((response) => {
+          expect(response.body).toMatchObject([{ id: imageId, ratingId, url }]);
+        });
+
+      await request(app.getHttpServer())
+        .delete(`/ratings/${ratingId}/images/${imageId}`)
+        .set('Cookie', other.cookie)
+        .set('Origin', 'http://localhost:3000')
+        .expect(404);
+      // Deleting the review cascades to its photo and queues the object.
+      await request(app.getHttpServer())
+        .delete(`/ratings/${ratingId}`)
+        .set('Cookie', reviewer.cookie)
+        .set('Origin', 'http://localhost:3000')
+        .expect(204);
+      expect(
+        await client`SELECT path FROM storage_cleanup WHERE path = ${path}`,
+      ).toEqual([{ path }]);
+      await client`DELETE FROM storage_cleanup WHERE path = ${path}`;
+    });
+
+    it('lets buyers ask and only the owning seller answer product questions', async () => {
+      const { owner, productId } = await fixture();
+      const buyer = await signedInBuyer();
+      const otherSeller = await signedInBuyer();
+      await createSeller(otherSeller.cookie);
+
+      await request(app.getHttpServer())
+        .post(`/products/${productId}/questions`)
+        .set('Origin', 'http://localhost:3000')
+        .send({ question: 'Does it have a USB-C port?' })
+        .expect(401);
+      for (const body of [
+        { question: 'no' },
+        { question: 'Fine?', extra: 1 },
+      ]) {
+        await request(app.getHttpServer())
+          .post(`/products/${productId}/questions`)
+          .set('Cookie', buyer.cookie)
+          .set('Origin', 'http://localhost:3000')
+          .send(body)
+          .expect(400);
+      }
+      const asked = await request(app.getHttpServer())
+        .post(`/products/${productId}/questions`)
+        .set('Cookie', buyer.cookie)
+        .set('Origin', 'http://localhost:3000')
+        .send({ question: '  Does it have a USB-C port?  ' })
+        .expect(201);
+      const questionId = responseId(asked);
+      expect(asked.headers.location).toBe(
+        `/products/${productId}/questions/${questionId}`,
+      );
+      expect(asked.body).toMatchObject({
+        question: 'Does it have a USB-C port?',
+        answer: null,
+        answeredAt: null,
+      });
+      expect(asked.body).not.toHaveProperty('userId');
+
+      await request(app.getHttpServer())
+        .patch(`/products/${productId}/questions/${questionId}`)
+        .set('Cookie', buyer.cookie)
+        .set('Origin', 'http://localhost:3000')
+        .send({ answer: 'Yes' })
+        .expect(403);
+      await request(app.getHttpServer())
+        .patch(`/products/${productId}/questions/${questionId}`)
+        .set('Cookie', otherSeller.cookie)
+        .set('Origin', 'http://localhost:3000')
+        .send({ answer: 'Yes' })
+        .expect(403);
+      const answered = await request(app.getHttpServer())
+        .patch(`/products/${productId}/questions/${questionId}`)
+        .set('Cookie', owner.cookie)
+        .set('Origin', 'http://localhost:3000')
+        .send({ answer: 'Yes, on the back.' })
+        .expect(200);
+      expect(answered.body).toMatchObject({ answer: 'Yes, on the back.' });
+
+      await request(app.getHttpServer())
+        .get(`/products/${productId}/questions`)
+        .expect(200)
+        .expect((response) => {
+          expect(response.body).toMatchObject([
+            { id: questionId, answer: 'Yes, on the back.' },
+          ]);
+        });
+      await request(app.getHttpServer())
+        .get(`/products/${randomUUID()}/questions`)
+        .expect(404);
+
+      await request(app.getHttpServer())
+        .delete(`/products/${productId}/questions/${questionId}`)
+        .set('Cookie', otherSeller.cookie)
+        .set('Origin', 'http://localhost:3000')
+        .expect(404);
+      await request(app.getHttpServer())
+        .delete(`/products/${productId}/questions/${questionId}`)
+        .set('Cookie', buyer.cookie)
+        .set('Origin', 'http://localhost:3000')
+        .expect(204);
     });
   });
 

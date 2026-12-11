@@ -1,7 +1,7 @@
 "use client";
 
 import { useGetProductRecommendationsQuery } from "@/shared/api/baseApi";
-import Card from "./Card";
+import ProductTile from "./ProductTile";
 
 type RecommendationSectionProps = {
     productId: string;
@@ -30,10 +30,10 @@ export default function RecommendationSection({
                     </button>
                 </p>
             ) : recommendations && recommendations.length > 0 ? (
-                <ul className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <ul className="mt-4 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
                     {recommendations.map((product) => (
                         <li className="min-w-0" key={product.id}>
-                            <Card product={product} />
+                            <ProductTile product={product} />
                         </li>
                     ))}
                 </ul>

@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Compare from "@/features/compare/ui/Compare";
 
-export const metadata: Metadata = { title: "Compare products" };
+export const metadata: Metadata = {
+    title: "Compare products",
+    robots: { index: false, follow: false },
+};
 
 export default function ComparePage() {
     return (

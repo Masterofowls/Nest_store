@@ -149,3 +149,141 @@ export function QrCodeIcon(props: IconProps) {
         </IconFrame>
     );
 }
+
+export function CloseIcon(props: IconProps) {
+    return (
+        <IconFrame {...props}>
+            <path d="M6 6l12 12M18 6 6 18" />
+        </IconFrame>
+    );
+}
+
+export function MapPinIcon(props: IconProps) {
+    return (
+        <IconFrame {...props}>
+            <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z" />
+            <circle cx="12" cy="9.5" r="2.5" />
+        </IconFrame>
+    );
+}
+
+export function CameraIcon(props: IconProps) {
+    return (
+        <IconFrame {...props}>
+            <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+            <circle cx="12" cy="13" r="3.5" />
+        </IconFrame>
+    );
+}
+
+export function CardIcon(props: IconProps) {
+    return (
+        <IconFrame {...props}>
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <path d="M3 10h18M7 15h4" />
+        </IconFrame>
+    );
+}
+
+export function PhoneIcon(props: IconProps) {
+    return (
+        <IconFrame {...props}>
+            <rect x="7" y="2.5" width="10" height="19" rx="2" />
+            <path d="M11 18h2" />
+        </IconFrame>
+    );
+}
+
+export function CashIcon(props: IconProps) {
+    return (
+        <IconFrame {...props}>
+            <rect x="2.5" y="6" width="19" height="12" rx="2" />
+            <circle cx="12" cy="12" r="2.5" />
+            <path d="M6 9v.01M18 15v.01" />
+        </IconFrame>
+    );
+}
+
+export function CheckIcon(props: IconProps) {
+    return (
+        <IconFrame {...props}>
+            <path d="m5 12.5 4.5 4.5L19 7.5" />
+        </IconFrame>
+    );
+}
+
+export function PauseIcon(props: IconProps) {
+    return (
+        <IconFrame {...props}>
+            <path d="M9 5v14M15 5v14" />
+        </IconFrame>
+    );
+}
+
+export function PlayIcon(props: IconProps) {
+    return (
+        <IconFrame {...props}>
+            <path d="M8 5.5v13l10-6.5z" />
+        </IconFrame>
+    );
+}
+
+export function StoreIcon(props: IconProps) {
+    return (
+        <IconFrame {...props}>
+            <path d="M4 9.5 5.5 4h13L20 9.5" />
+            <path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0" />
+            <path d="M5.5 12v8h13v-8" />
+            <path d="M10 20v-4.5h4V20" />
+        </IconFrame>
+    );
+}
+
+export function TransferIcon(props: IconProps) {
+    return (
+        <IconFrame {...props}>
+            <path d="M7 4v13" />
+            <path d="m3.5 13.5 3.5 3.5 3.5-3.5" />
+            <path d="M17 20V7" />
+            <path d="m13.5 10.5 3.5-3.5 3.5 3.5" />
+        </IconFrame>
+    );
+}
+
+export function ExternalLinkIcon(props: IconProps) {
+    return (
+        <IconFrame {...props}>
+            <path d="M14 4h6v6" />
+            <path d="M20 4 11 13" />
+            <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+        </IconFrame>
+    );
+}
+
+export function AlertIcon(props: IconProps) {
+    return (
+        <IconFrame {...props}>
+            <path d="M12 4 2.8 19.5h18.4Z" />
+            <path d="M12 10v4" />
+            <path d="M12 17h.01" />
+        </IconFrame>
+    );
+}
+
+export function TagIcon(props: IconProps) {
+    return (
+        <IconFrame {...props}>
+            <path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.4 1.4 0 0 1 0 2l-6.2 6.2a1.4 1.4 0 0 1-2 0Z" />
+            <path d="M8 8h.01" />
+        </IconFrame>
+    );
+}
+
+export function PlusIcon(props: IconProps) {
+    return (
+        <IconFrame {...props}>
+            <path d="M12 5v14" />
+            <path d="M5 12h14" />
+        </IconFrame>
+    );
+}

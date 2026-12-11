@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Category } from "@/entities/category/model/category.schema";
 import { useGetCategoriesQuery } from "@/shared/api/baseApi";
-import { GridIcon } from "./StoreIcons";
+import { ChevronRightIcon, GridIcon } from "./StoreIcons";
 
 export function groupCategories(categories: Category[] = []) {
     const topLevel = categories.filter((category) => !category.parentId);
@@ -30,6 +30,9 @@ export default function CatalogMenu() {
         refetch,
     } = useGetCategoriesQuery(undefined, { skip: !isOpen });
     const groups = groupCategories(categories);
+    const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
+    const activeGroup =
+        groups.find((group) => group.id === activeGroupId) ?? groups[0];
 
     useEffect(() => {
         if (!isOpen) return;
@@ -60,7 +63,7 @@ export default function CatalogMenu() {
         <div ref={containerRef} className="contents">
             <button
                 ref={buttonRef}
-                className="min-h-10 shrink-0 gap-2 rounded-control px-4 text-sm"
+                className="min-h-11 shrink-0 gap-2 rounded-control border-0 bg-store-primary px-4 text-sm font-semibold text-white hover:bg-store-primary-hover"
                 type="button"
                 aria-expanded={isOpen}
                 aria-controls={panelId}
@@ -72,16 +75,9 @@ export default function CatalogMenu() {
             <div
                 id={panelId}
                 hidden={!isOpen}
-                className="absolute inset-x-0 top-full z-40 max-h-[70dvh] overflow-y-auto border-b border-black/[0.06] bg-store-surface/95 shadow-popover backdrop-blur-xl"
+                className="absolute inset-x-0 top-full z-40 border-b border-store-border bg-store-surface shadow-popover"
             >
-                <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8">
-                    <Link
-                        className="inline-flex min-h-11 items-center font-semibold"
-                        href="/catalog"
-                        onClick={close}
-                    >
-                        All products
-                    </Link>
+                <div className="mx-auto max-w-[1440px] px-4 py-4 sm:px-6 lg:px-8">
                     {isLoading && (
                         <output className="block">Loading categories…</output>
                     )}
@@ -96,37 +92,108 @@ export default function CatalogMenu() {
                             </button>
                         </p>
                     )}
-                    {groups.length > 0 && (
-                        <ul className="mt-3 grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
-                            {groups.map((group) => (
-                                <li key={group.id}>
+                    {!isLoading && !isError && (
+                        // Departments on the left; pointing at or focusing one
+                        // shows its subcategories on the right.
+                        <div className="grid max-h-[70dvh] gap-4 overflow-y-auto md:grid-cols-[16rem_1fr] md:overflow-visible">
+                            <ul className="flex flex-col md:max-h-[70dvh] md:overflow-y-auto">
+                                <li>
                                     <Link
-                                        className="inline-flex min-h-11 items-center text-xl font-semibold tracking-display text-store-ink hover:text-store-link"
-                                        href={categoryHref(group.id)}
+                                        className="flex min-h-11 items-center rounded-field px-3 font-semibold text-store-ink hover:bg-store-tile hover:text-store-ink"
+                                        href="/catalog"
                                         onClick={close}
                                     >
-                                        {group.name}
+                                        All products
                                     </Link>
-                                    {group.children.length > 0 && (
-                                        <ul className="text-sm">
-                                            {group.children.map((child) => (
-                                                <li key={child.id}>
-                                                    <Link
-                                                        className="inline-flex min-h-11 items-center text-store-muted hover:text-store-ink sm:min-h-9"
-                                                        href={categoryHref(
-                                                            child.id,
-                                                        )}
-                                                        onClick={close}
-                                                    >
-                                                        {child.name}
-                                                    </Link>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    )}
                                 </li>
-                            ))}
-                        </ul>
+                                {groups.map((group) => {
+                                    const isActive =
+                                        group.id === activeGroup?.id;
+                                    return (
+                                        <li key={group.id}>
+                                            <Link
+                                                className={`flex min-h-11 items-center justify-between gap-2 rounded-field px-3 text-sm font-medium hover:text-store-primary ${isActive ? "bg-store-tile text-store-primary" : "text-store-ink"}`}
+                                                href={categoryHref(group.id)}
+                                                onClick={close}
+                                                onPointerEnter={() =>
+                                                    setActiveGroupId(group.id)
+                                                }
+                                                onFocus={() =>
+                                                    setActiveGroupId(group.id)
+                                                }
+                                            >
+                                                {group.name}
+                                                {group.children.length > 0 && (
+                                                    <ChevronRightIcon className="hidden size-4 shrink-0 md:block" />
+                                                )}
+                                            </Link>
+                                            {group.children.length > 0 && (
+                                                <ul className="mb-2 pl-6 md:hidden">
+                                                    {group.children.map(
+                                                        (child) => (
+                                                            <li key={child.id}>
+                                                                <Link
+                                                                    className="inline-flex min-h-11 items-center text-sm text-store-muted hover:text-store-primary"
+                                                                    href={categoryHref(
+                                                                        child.id,
+                                                                    )}
+                                                                    onClick={
+                                                                        close
+                                                                    }
+                                                                >
+                                                                    {child.name}
+                                                                </Link>
+                                                            </li>
+                                                        ),
+                                                    )}
+                                                </ul>
+                                            )}
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                            {activeGroup && (
+                                <section
+                                    aria-label={`${activeGroup.name} subcategories`}
+                                    className="hidden md:block"
+                                >
+                                    <h2 className="mb-3 text-2xl">
+                                        <Link
+                                            className="text-store-ink hover:text-store-primary"
+                                            href={categoryHref(activeGroup.id)}
+                                            onClick={close}
+                                        >
+                                            {activeGroup.name}
+                                        </Link>
+                                    </h2>
+                                    {activeGroup.children.length > 0 ? (
+                                        <ul className="grid grid-cols-2 gap-x-6 lg:grid-cols-3">
+                                            {activeGroup.children.map(
+                                                (child) => (
+                                                    <li key={child.id}>
+                                                        <Link
+                                                            className="inline-flex min-h-9 items-center text-sm text-store-ink hover:text-store-primary"
+                                                            href={categoryHref(
+                                                                child.id,
+                                                            )}
+                                                            onClick={close}
+                                                        >
+                                                            {child.name}
+                                                        </Link>
+                                                    </li>
+                                                ),
+                                            )}
+                                        </ul>
+                                    ) : (
+                                        <p className="text-sm text-store-muted">
+                                            No subcategories. Open{" "}
+                                            {activeGroup.name} to see all its
+                                            products.
+                                        </p>
+                                    )}
+                                </section>
+                            )}
+                        </div>
                     )}
                 </div>
             </div>

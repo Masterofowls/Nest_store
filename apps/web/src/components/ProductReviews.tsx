@@ -1,8 +1,126 @@
 "use client";
 
-import { useGetProductReviewsQuery } from "@/shared/api/baseApi";
+import Image from "next/image";
+import { type RefObject, useRef, useState } from "react";
+import {
+    useGetProductReviewsQuery,
+    useGetReviewImagesQuery,
+} from "@/shared/api/baseApi";
+import { canOptimizeImage } from "@/shared/lib/image-hosts";
 import { reviewCountLabel } from "./productLabels";
-import { StarIcon } from "./StoreIcons";
+import ReviewForm from "./ReviewForm";
+import {
+    ChevronLeftIcon,
+    ChevronRightIcon,
+    CloseIcon,
+    StarIcon,
+} from "./StoreIcons";
+
+type Photo = { id: string; url: string };
+
+function PhotoButton({
+    photo,
+    label,
+    size,
+    onOpen,
+}: {
+    photo: Photo;
+    label: string;
+    size: "small" | "large";
+    onOpen: () => void;
+}) {
+    return (
+        <button
+            className={`relative overflow-hidden rounded-field bg-store-tile p-0 ${size === "large" ? "size-20 sm:size-24" : "size-16"}`}
+            type="button"
+            aria-label={label}
+            onClick={onOpen}
+        >
+            <Image
+                src={photo.url}
+                alt=""
+                fill
+                sizes={size === "large" ? "96px" : "64px"}
+                unoptimized={!canOptimizeImage(photo.url)}
+                className="object-cover"
+            />
+        </button>
+    );
+}
+
+// A modal viewer: the native dialog traps focus and closes on Escape.
+function PhotoViewer({
+    photos,
+    index,
+    dialogRef,
+    onIndexChange,
+}: {
+    photos: Photo[];
+    index: number;
+    dialogRef: RefObject<HTMLDialogElement | null>;
+    onIndexChange: (index: number) => void;
+}) {
+    const photo = photos[index];
+    return (
+        <dialog
+            ref={dialogRef}
+            aria-label="Buyer photos"
+            className="m-auto w-[min(56rem,calc(100vw-2rem))] rounded-panel bg-store-surface p-4 backdrop:bg-store-ink/70"
+        >
+            <div className="mb-3 flex items-center justify-between">
+                <p className="text-sm text-store-muted">
+                    Photo {index + 1} of {photos.length}
+                </p>
+                <button
+                    className="size-11 p-0"
+                    type="button"
+                    aria-label="Close photos"
+                    onClick={() => dialogRef.current?.close()}
+                >
+                    <CloseIcon className="size-5" />
+                </button>
+            </div>
+            {photo && (
+                <div className="relative aspect-square max-h-[70dvh] w-full overflow-hidden rounded-tile bg-store-tile sm:aspect-[4/3]">
+                    <Image
+                        src={photo.url}
+                        alt={`Buyer photo ${index + 1}`}
+                        fill
+                        sizes="(max-width: 896px) 100vw, 896px"
+                        unoptimized={!canOptimizeImage(photo.url)}
+                        className="object-contain"
+                    />
+                </div>
+            )}
+            {photos.length > 1 && (
+                <div className="mt-3 flex justify-center gap-2">
+                    <button
+                        className="size-11 p-0"
+                        type="button"
+                        aria-label="Previous photo"
+                        onClick={() =>
+                            onIndexChange(
+                                (index - 1 + photos.length) % photos.length,
+                            )
+                        }
+                    >
+                        <ChevronLeftIcon className="size-5" />
+                    </button>
+                    <button
+                        className="size-11 p-0"
+                        type="button"
+                        aria-label="Next photo"
+                        onClick={() =>
+                            onIndexChange((index + 1) % photos.length)
+                        }
+                    >
+                        <ChevronRightIcon className="size-5" />
+                    </button>
+                </div>
+            )}
+        </dialog>
+    );
+}
 
 type ProductReviewsProps = {
     productId: string;
@@ -25,6 +143,17 @@ export default function ProductReviews({
         isError,
         refetch,
     } = useGetProductReviewsQuery(productId);
+    const { data: gallery = [] } = useGetReviewImagesQuery(productId);
+    const dialogRef = useRef<HTMLDialogElement>(null);
+    const [viewer, setViewer] = useState<{ photos: Photo[]; index: number }>({
+        photos: [],
+        index: 0,
+    });
+
+    function openViewer(photos: Photo[], index: number) {
+        setViewer({ photos, index });
+        dialogRef.current?.showModal();
+    }
     const loaded = reviews?.length ?? 0;
     const total = ratingCount ?? loaded;
     const average =
@@ -36,10 +165,35 @@ export default function ProductReviews({
     return (
         <section
             id="reviews"
-            className="mt-10 scroll-mt-40"
+            className="mt-10 scroll-mt-28"
             aria-label={`Reviews for ${productName}`}
         >
             <h2 className="mb-4">Reviews</h2>
+            <div className="mb-6">
+                <ReviewForm productId={productId} productName={productName} />
+            </div>
+            {gallery.length > 0 && (
+                <section aria-label="Buyer photos" className="mb-6">
+                    <h3 className="mb-2 text-base">
+                        Buyer photos
+                        <span className="ml-2 font-normal text-store-muted">
+                            {gallery.length}
+                        </span>
+                    </h3>
+                    <ul className="flex gap-2 overflow-x-auto pb-1">
+                        {gallery.map((photo, index) => (
+                            <li key={photo.id} className="shrink-0">
+                                <PhotoButton
+                                    photo={photo}
+                                    size="large"
+                                    label={`Open buyer photo ${index + 1} of ${gallery.length}`}
+                                    onOpen={() => openViewer(gallery, index)}
+                                />
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
             {isLoading ? (
                 <output>Loading reviews…</output>
             ) : isError ? (
@@ -115,11 +269,41 @@ export default function ProductReviews({
                                 {review.comment !== null && (
                                     <p className="mt-1">{review.comment}</p>
                                 )}
+                                {review.images.length > 0 && (
+                                    <ul
+                                        className="mt-2 flex flex-wrap gap-2"
+                                        aria-label="Photos in this review"
+                                    >
+                                        {review.images.map((photo, index) => (
+                                            <li key={photo.id}>
+                                                <PhotoButton
+                                                    photo={photo}
+                                                    size="small"
+                                                    label={`Open photo ${index + 1} of ${review.images.length} from this review`}
+                                                    onOpen={() =>
+                                                        openViewer(
+                                                            review.images,
+                                                            index,
+                                                        )
+                                                    }
+                                                />
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
                             </li>
                         ))}
                     </ul>
                 </div>
             )}
+            <PhotoViewer
+                photos={viewer.photos}
+                index={viewer.index}
+                dialogRef={dialogRef}
+                onIndexChange={(index) =>
+                    setViewer((current) => ({ ...current, index }))
+                }
+            />
         </section>
     );
 }

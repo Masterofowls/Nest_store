@@ -4,35 +4,37 @@
     --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
     --font-display: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
 
-    /* Quiet white and pale-grey surfaces, near-black ink, and one blue for
-       every action and link. */
-    --color-store-primary: #0071e3;
-    --color-store-primary-hover: #0062c4;
-    --color-store-primary-soft: #e8f2fd;
-    --color-store-link: #0066cc;
-    --color-store-ink: #1d1d1f;
-    --color-store-muted: #6e6e73;
+    /* A dense marketplace palette: white and cool-grey surfaces, one
+       saturated blue for actions and links, and a raspberry red that marks
+       prices with a discount and sale badges. */
+    --color-store-primary: #1250f0;
+    --color-store-primary-hover: #0a3fd0;
+    --color-store-primary-soft: #e9efff;
+    --color-store-link: #1250f0;
+    --color-store-ink: #001a34;
+    --color-store-muted: #5d6b7c;
     --color-store-background: #ffffff;
     --color-store-surface: #ffffff;
-    --color-store-tile: #f5f5f7;
-    --color-store-tile-hover: #e8e8ed;
-    --color-store-border: #d2d2d7;
-    --color-store-glass: rgb(255 255 255 / 0.78);
-    /* Orange marks what is new or reduced; red is for failures only. */
-    --color-store-tag: #bf4800;
+    --color-store-tile: #f2f4f7;
+    --color-store-tile-hover: #e5e9ef;
+    --color-store-border: #dde2e9;
+    --color-store-glass: rgb(255 255 255 / 0.92);
+    --color-store-tag: #d10f4f;
     --color-store-tag-ink: #ffffff;
-    --color-store-sale: #bf4800;
-    --color-store-danger: #d70015;
-    --color-store-rating: #1d1d1f;
+    --color-store-sale: #d10f4f;
+    --color-store-sale-soft: #ffe8ef;
+    --color-store-danger: #c2001b;
+    --color-store-rating: #f59e0b;
+    --color-store-success: #0b7a3e;
 
-    /* Pill controls, soft tiles, large panels. */
-    --radius-control: 980px;
-    --radius-field: 12px;
-    --radius-tile: 18px;
-    --radius-panel: 28px;
+    /* Rounded rectangles rather than pills: compact controls and cards. */
+    --radius-control: 12px;
+    --radius-field: 10px;
+    --radius-tile: 12px;
+    --radius-panel: 20px;
 
-    --shadow-card: 0 4px 24px rgb(0 0 0 / 0.08);
-    --shadow-popover: 0 12px 40px rgb(0 0 0 / 0.12);
+    --shadow-card: 0 4px 16px rgb(0 26 52 / 0.08);
+    --shadow-popover: 0 12px 32px rgb(0 26 52 / 0.16);
 
     --tracking-display: -0.025em;
 }
@@ -51,11 +53,11 @@
     }
 
     h1 {
-        @apply font-display text-[clamp(2rem,4vw,3rem)] leading-[1.08] font-semibold tracking-display;
+        @apply font-display text-[clamp(1.5rem,3vw,2rem)] leading-[1.15] font-bold tracking-display;
     }
 
     h2 {
-        @apply font-display text-[clamp(1.5rem,2.6vw,2.25rem)] leading-[1.12] font-semibold tracking-display;
+        @apply font-display text-[clamp(1.25rem,2vw,1.625rem)] leading-[1.2] font-bold tracking-display;
     }
 
     h3 {

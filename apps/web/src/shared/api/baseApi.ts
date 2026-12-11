@@ -6,7 +6,17 @@ import {
     parseFavourite,
     parseFavouriteList,
 } from "@/entities/favourite/api/favourite.api";
-import type { Favourite } from "@/entities/favourite/model/favourite.schema";
+import type {
+    Favourite,
+    FavouriteSort,
+} from "@/entities/favourite/model/favourite.schema";
+import {
+    addressListSchema,
+    addressSchema,
+    type DeliveryAddress,
+    type DeliveryAddressInput,
+    type DeliveryAddressList,
+} from "@/entities/address/model/address.schema";
 import type { FavouriteList } from "@/entities/favourite/model/favourite.schema";
 import {
     parseOrderDetail,
@@ -36,9 +46,25 @@ import type {
     ProductView,
     ViewHistory,
 } from "@/entities/view/model/view.schema";
-import type { RatingList } from "@/entities/rating/model/rating.schema";
+import {
+    ratingSchema,
+    reviewImageListSchema,
+    reviewImageSchema,
+    type Rating,
+    type RatingList,
+    type ReviewImage,
+} from "@/entities/rating/model/rating.schema";
+import {
+    questionListSchema,
+    questionSchema,
+    type Question,
+} from "@/entities/question/model/question.schema";
 import { parseRecommendationList } from "@/entities/recommendation/api/recommendation.api";
-import type { RecommendationList } from "@/entities/recommendation/model/recommendation.schema";
+import {
+    boughtTogetherListSchema,
+    type BoughtTogetherList,
+    type RecommendationList,
+} from "@/entities/recommendation/model/recommendation.schema";
 import {
     signInSchema,
     type SignInInput,
@@ -61,6 +87,28 @@ import {
 
 export const MAX_COMPARED_PRODUCTS = 4;
 
+export type CheckoutRequest = {
+    idempotencyKey: string;
+    // Without itemIds the whole cart is ordered.
+    itemIds?: string[];
+    delivery?: {
+        method: "courier" | "pickup";
+        address: string;
+        lat: number;
+        lng: number;
+    };
+    payment?:
+        | { method: "card"; cardLast4: string }
+        | { method: "sbp" }
+        | { method: "cash" };
+};
+
+export type FavouriteListQuery = {
+    search: string;
+    sort: FavouriteSort;
+    inStock: boolean;
+};
+
 export const baseApi = createApi({
     reducerPath: "baseApi",
     baseQuery: fetchBaseQuery({
@@ -75,6 +123,10 @@ export const baseApi = createApi({
         "Views",
         "Management",
         "SellerManagement",
+        "Reviews",
+        "Questions",
+        "Addresses",
+        "MyRatings",
     ],
     endpoints: (builder) => ({
         getCurrentUser: builder.query<CurrentUser | null, void>({
@@ -174,6 +226,18 @@ export const baseApi = createApi({
             transformResponse: (response: unknown) =>
                 parseRecommendationList(response),
         }),
+        getBoughtTogether: builder.query<BoughtTogetherList, string>({
+            query: (productId) => ({
+                url: `products/${parseId(productId)}/bought-together`,
+                params: { page: 1, limit: 6 },
+            }),
+            transformResponse: (response: unknown) =>
+                parseResponse(
+                    boughtTogetherListSchema,
+                    response,
+                    "bought together",
+                ),
+        }),
         getProduct: builder.query<ProductDetail, string>({
             query: (reference) =>
                 `products/${parseProductReference(reference)}`,
@@ -256,12 +320,16 @@ export const baseApi = createApi({
             transformResponse: () => undefined,
             invalidatesTags: (_result, error) => (error ? [] : ["Cart"]),
         }),
-        checkout: builder.mutation<OrderDetail, string>({
-            query: (idempotencyKey) => ({
+        checkout: builder.mutation<OrderDetail, CheckoutRequest>({
+            query: ({ idempotencyKey, itemIds, delivery, payment }) => ({
                 url: "orders",
                 method: "POST",
                 headers: { "Idempotency-Key": parseId(idempotencyKey) },
-                body: {},
+                body: {
+                    ...(itemIds ? { itemIds: itemIds.map(parseId) } : {}),
+                    ...(delivery ? { delivery } : {}),
+                    ...(payment ? { payment } : {}),
+                },
             }),
             transformResponse: (response: unknown) =>
                 parseOrderDetail(response),
@@ -311,6 +379,21 @@ export const baseApi = createApi({
                 })),
             ],
         }),
+        getFavouriteList: builder.query<FavouriteList, FavouriteListQuery>({
+            query: ({ search, sort, inStock }) => ({
+                url: "favourites",
+                params: {
+                    page: 1,
+                    limit: 100,
+                    sort,
+                    ...(search.trim() ? { search: search.trim() } : {}),
+                    ...(inStock ? { inStock: "true" } : {}),
+                },
+            }),
+            transformResponse: (response: unknown) =>
+                parseFavouriteList(response),
+            providesTags: ["Favourites"],
+        }),
         addFavourite: builder.mutation<Favourite, { productId: string }>({
             query: ({ productId }) => ({
                 url: "favourites",
@@ -346,6 +429,78 @@ export const baseApi = createApi({
                 parseViewHistory(response),
             providesTags: ["Views"],
         }),
+        updateProfile: builder.mutation<CurrentUser, { name: string }>({
+            query: ({ name }) => ({
+                url: "users/me",
+                method: "PATCH",
+                body: { name },
+            }),
+            transformResponse: (response: unknown) =>
+                parseResponse(currentUserSchema, response, "profile"),
+            invalidatesTags: (_result, error) => (error ? [] : ["CurrentUser"]),
+        }),
+        uploadAvatar: builder.mutation<CurrentUser, File>({
+            query: (file) => {
+                const body = new FormData();
+                body.append("file", file);
+                return { url: "users/me/avatar", method: "POST", body };
+            },
+            transformResponse: (response: unknown) =>
+                parseResponse(currentUserSchema, response, "profile"),
+            invalidatesTags: (_result, error) => (error ? [] : ["CurrentUser"]),
+        }),
+        removeAvatar: builder.mutation<void, void>({
+            query: () => ({ url: "users/me/avatar", method: "DELETE" }),
+            transformResponse: () => undefined,
+            invalidatesTags: (_result, error) => (error ? [] : ["CurrentUser"]),
+        }),
+        getMyRatings: builder.query<RatingList, void>({
+            query: () => ({ url: "ratings", params: { page: 1, limit: 100 } }),
+            transformResponse: (response: unknown) => parseRatingList(response),
+            providesTags: ["MyRatings"],
+        }),
+        deleteRating: builder.mutation<void, string>({
+            query: (id) => ({
+                url: `ratings/${parseId(id)}`,
+                method: "DELETE",
+            }),
+            transformResponse: () => undefined,
+            invalidatesTags: (_result, error) =>
+                error ? [] : ["MyRatings", "Reviews"],
+        }),
+        getAddresses: builder.query<DeliveryAddressList, void>({
+            query: () => "addresses",
+            transformResponse: (response: unknown) =>
+                parseResponse(addressListSchema, response, "address list"),
+            providesTags: ["Addresses"],
+        }),
+        createAddress: builder.mutation<DeliveryAddress, DeliveryAddressInput>({
+            query: (body) => ({ url: "addresses", method: "POST", body }),
+            transformResponse: (response: unknown) =>
+                parseResponse(addressSchema, response, "address"),
+            invalidatesTags: (_result, error) => (error ? [] : ["Addresses"]),
+        }),
+        updateAddress: builder.mutation<
+            DeliveryAddress,
+            { id: string; changes: Partial<DeliveryAddressInput> }
+        >({
+            query: ({ id, changes }) => ({
+                url: `addresses/${parseId(id)}`,
+                method: "PATCH",
+                body: changes,
+            }),
+            transformResponse: (response: unknown) =>
+                parseResponse(addressSchema, response, "address"),
+            invalidatesTags: (_result, error) => (error ? [] : ["Addresses"]),
+        }),
+        deleteAddress: builder.mutation<void, string>({
+            query: (id) => ({
+                url: `addresses/${parseId(id)}`,
+                method: "DELETE",
+            }),
+            transformResponse: () => undefined,
+            invalidatesTags: (_result, error) => (error ? [] : ["Addresses"]),
+        }),
         getSeller: builder.query<Seller, string>({
             query: (id) => `sellers/${parseId(id)}`,
             transformResponse: (response: unknown) => parseSeller(response),
@@ -377,6 +532,93 @@ export const baseApi = createApi({
                 params: { page: 1, limit: 100 },
             }),
             transformResponse: (response: unknown) => parseRatingList(response),
+            providesTags: (_result, _error, productId) => [
+                { type: "Reviews", id: productId },
+            ],
+        }),
+        getReviewImages: builder.query<ReviewImage[], string>({
+            query: (productId) =>
+                `products/${parseId(productId)}/review-images`,
+            transformResponse: (response: unknown) =>
+                parseResponse(reviewImageListSchema, response, "review photos"),
+            providesTags: (_result, _error, productId) => [
+                { type: "Reviews", id: productId },
+            ],
+        }),
+        createRating: builder.mutation<
+            Rating,
+            { productId: string; score: number; comment: string | null }
+        >({
+            query: ({ productId, score, comment }) => ({
+                url: "ratings",
+                method: "POST",
+                body: { productId: parseId(productId), score, comment },
+            }),
+            transformResponse: (response: unknown) =>
+                parseResponse(ratingSchema, response, "rating"),
+        }),
+        uploadReviewImage: builder.mutation<
+            ReviewImage,
+            { ratingId: string; productId: string; file: File }
+        >({
+            query: ({ ratingId, file }) => {
+                const body = new FormData();
+                body.append("file", file);
+                return {
+                    url: `ratings/${parseId(ratingId)}/images`,
+                    method: "POST",
+                    body,
+                };
+            },
+            transformResponse: (response: unknown) =>
+                parseResponse(reviewImageSchema, response, "review photo"),
+        }),
+        // Refreshes the review list once every photo upload has finished.
+        refreshReviews: builder.mutation<null, string>({
+            queryFn: () => ({ data: null }),
+            invalidatesTags: (_result, _error, productId) => [
+                { type: "Reviews", id: productId },
+                "Management",
+            ],
+        }),
+        getProductQuestions: builder.query<Question[], string>({
+            query: (productId) => ({
+                url: `products/${parseId(productId)}/questions`,
+                params: { page: 1, limit: 50 },
+            }),
+            transformResponse: (response: unknown) =>
+                parseResponse(questionListSchema, response, "questions"),
+            providesTags: (_result, _error, productId) => [
+                { type: "Questions", id: productId },
+            ],
+        }),
+        askQuestion: builder.mutation<
+            Question,
+            { productId: string; question: string }
+        >({
+            query: ({ productId, question }) => ({
+                url: `products/${parseId(productId)}/questions`,
+                method: "POST",
+                body: { question },
+            }),
+            transformResponse: (response: unknown) =>
+                parseResponse(questionSchema, response, "question"),
+            invalidatesTags: (_result, error, { productId }) =>
+                error ? [] : [{ type: "Questions", id: productId }],
+        }),
+        answerQuestion: builder.mutation<
+            Question,
+            { productId: string; questionId: string; answer: string }
+        >({
+            query: ({ productId, questionId, answer }) => ({
+                url: `products/${parseId(productId)}/questions/${parseId(questionId)}`,
+                method: "PATCH",
+                body: { answer },
+            }),
+            transformResponse: (response: unknown) =>
+                parseResponse(questionSchema, response, "question"),
+            invalidatesTags: (_result, error, { productId }) =>
+                error ? [] : [{ type: "Questions", id: productId }],
         }),
         // One cache entry per filter set; each new page is appended to it.
         getProductFeed: builder.query<
@@ -419,6 +661,14 @@ export const {
     useGetProductImagesQuery,
     useGetProductRatingsQuery,
     useGetProductReviewsQuery,
+    useGetReviewImagesQuery,
+    useCreateRatingMutation,
+    useUploadReviewImageMutation,
+    useRefreshReviewsMutation,
+    useGetProductQuestionsQuery,
+    useAskQuestionMutation,
+    useAnswerQuestionMutation,
+    useGetBoughtTogetherQuery,
     useGetProductFeedQuery,
     useGetCartQuery,
     useAddCartItemMutation,
@@ -429,10 +679,20 @@ export const {
     useGetOrderQuery,
     useCancelOrderMutation,
     useGetFavouritesQuery,
+    useGetFavouriteListQuery,
     useAddFavouriteMutation,
     useRemoveFavouriteMutation,
     useRecordProductViewMutation,
     useGetViewHistoryQuery,
     useGetSellerQuery,
     useGetSellerProductsQuery,
+    useUpdateProfileMutation,
+    useUploadAvatarMutation,
+    useRemoveAvatarMutation,
+    useGetMyRatingsQuery,
+    useDeleteRatingMutation,
+    useGetAddressesQuery,
+    useCreateAddressMutation,
+    useUpdateAddressMutation,
+    useDeleteAddressMutation,
 } = baseApi;

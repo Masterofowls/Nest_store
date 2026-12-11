@@ -43,6 +43,7 @@ export const productVariantSchema = z.object({
     stockQuantity: z.number().int().min(0),
     imageUrl: z.string().nullable(),
     color: z.string().nullable(),
+    size: z.string().nullish(),
 });
 export type ProductVariant = z.infer<typeof productVariantSchema>;
 

@@ -22,8 +22,8 @@ function ProductShelf({
 }) {
     const headingId = useId();
     return (
-        <section aria-labelledby={headingId} className="mb-12">
-            <h2 id={headingId} className="mb-5">
+        <section aria-labelledby={headingId} className="mb-8">
+            <h2 id={headingId} className="mb-3">
                 {title}
             </h2>
             <Shelf label={title}>{children}</Shelf>
@@ -33,7 +33,7 @@ function ProductShelf({
 
 function ShelfItem({ product }: { product: Product }) {
     return (
-        <li className="w-44 shrink-0 snap-start sm:w-56">
+        <li className="w-40 shrink-0 snap-start sm:w-48">
             <ProductTile product={product} />
         </li>
     );

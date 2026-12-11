@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { DatabaseService } from '../db/database/database.service';
 import { cartItems, carts, products } from '../db/schema';
 import { lockUserCart } from './cart-lock';
@@ -15,6 +15,11 @@ import type {
   UpdateCartItemInput,
 } from './cart.schema';
 import { ZodValidationPipe } from '../common/pipes/zod-validation/zod-validation.pipe';
+
+// The cart shows each product's first ready photo.
+const firstImageUrl = sql<
+  string | null
+>`(select "product_images"."url" from "product_images" where "product_images"."product_id" = "products"."id" and "product_images"."status" = 'ready' order by "product_images"."created_at", "product_images"."id" limit 1)`;
 
 @Injectable()
 export class CartService {
@@ -31,7 +36,7 @@ export class CartService {
         id: cartItems.id,
         productId: cartItems.productId,
         quantity: cartItems.quantity,
-        product: products,
+        product: { ...getTableColumns(products), imageUrl: firstImageUrl },
       })
       .from(cartItems)
       .innerJoin(products, eq(cartItems.productId, products.id))

@@ -78,6 +78,20 @@
       "when": 1796646349494,
       "tag": "0010_enable_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796829597659,
+      "tag": "0011_review_photos_questions",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796952653917,
+      "tag": "0012_delivery_payment_avatars",
+      "breakpoints": true
     }
   ]
 }

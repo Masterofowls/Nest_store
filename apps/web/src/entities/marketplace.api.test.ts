@@ -119,6 +119,14 @@ const order = {
     status: "pending",
     checkoutKey: null,
     totalAmount: "29.99",
+    deliveryMethod: "courier",
+    deliveryAddress: "221B Baker Street, London",
+    deliveryLat: "51.523767",
+    deliveryLng: "-0.158555",
+    paymentMethod: "card",
+    paymentStatus: "paid",
+    cardLast4: "1111",
+    paidAt: date,
     createdAt: date,
     updatedAt: date,
 };
@@ -137,6 +145,7 @@ const rating = {
     comment: null,
     createdAt: date,
     updatedAt: date,
+    images: [],
 };
 const view = { id, productId: otherId, viewedAt: date };
 const historyItem = { ...view, productName: "Keyboard" };

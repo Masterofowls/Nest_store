@@ -17,3 +17,17 @@ export class RecommendationsController {
     return this.recommendations.findForProduct(productId, query);
   }
 }
+
+@Controller('products/:productId/bought-together')
+export class BoughtTogetherController {
+  constructor(private readonly recommendations: RecommendationsService) {}
+
+  @Get()
+  findForProduct(
+    @Param('productId', new ParseUUIDPipe()) productId: string,
+    @Query(new ZodValidationPipe(recommendationQuerySchema))
+    query: RecommendationQuery,
+  ) {
+    return this.recommendations.findBoughtTogether(productId, query);
+  }
+}

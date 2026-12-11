@@ -60,8 +60,10 @@ describe("Cart", () => {
             ),
         );
         renderWithStore(<Cart />);
+        // Line total and order total.
         expect(await screen.findAllByText("$18.00")).toHaveLength(2);
-        expect(screen.getByText("$9.00")).not.toBeNull();
+        expect(screen.getByText("$9.00 each")).not.toBeNull();
+        expect(screen.getByText("−$2.00")).not.toBeNull();
         await userEvent.setup().click(
             screen.getByRole("button", {
                 name: "Increase Keyboard quantity",
@@ -69,7 +71,9 @@ describe("Cart", () => {
         );
         expect(await screen.findAllByText("$27.00")).toHaveLength(2);
         expect(
-            screen.getByRole("link", { name: "Checkout" }).getAttribute("href"),
+            screen
+                .getByRole("link", { name: "Continue to checkout" })
+                .getAttribute("href"),
         ).toBe("/checkout");
     });
 
@@ -91,8 +95,100 @@ describe("Cart", () => {
         renderWithStore(<Cart />);
         await userEvent
             .setup()
-            .click(await screen.findByRole("button", { name: "Remove" }));
+            .click(
+                await screen.findByRole("button", { name: "Remove Keyboard" }),
+            );
         expect(await screen.findByText("Your cart is empty.")).not.toBeNull();
+    });
+
+    it("groups lines by delivery and checks out only the selected ones", async () => {
+        const mouse = {
+            ...product,
+            id: "00000000-0000-4000-8000-000000000011",
+            name: "Mouse",
+            discountPercent: 0,
+            price: "5.00",
+            deliveryDays: 1,
+        };
+        const mouseItem = {
+            id: "00000000-0000-4000-8000-000000000012",
+            productId: mouse.id,
+            quantity: 1,
+            product: mouse,
+        };
+        const soldOut = {
+            ...product,
+            id: "00000000-0000-4000-8000-000000000013",
+            name: "Headset",
+            stockQuantity: 0,
+            deliveryDays: 3,
+        };
+        const soldOutItem = {
+            id: "00000000-0000-4000-8000-000000000014",
+            productId: soldOut.id,
+            quantity: 1,
+            product: soldOut,
+        };
+        server.use(
+            http.get(`${api}/users/me`, () => HttpResponse.json(user)),
+            http.get(`${api}/cart`, () =>
+                HttpResponse.json({
+                    id: "00000000-0000-4000-8000-000000000005",
+                    items: [
+                        {
+                            ...cartItem,
+                            product: { ...product, deliveryDays: 3 },
+                        },
+                        mouseItem,
+                        soldOutItem,
+                    ],
+                }),
+            ),
+        );
+        renderWithStore(<Cart />);
+        const groups = await screen.findAllByRole("heading", { level: 2 });
+        expect(groups.map((heading) => heading.textContent)).toEqual([
+            "Delivery tomorrow",
+            "Delivery in 3 days",
+        ]);
+        expect(screen.getByText("Out of stock")).not.toBeNull();
+        const headset = screen.getByRole("checkbox", {
+            name: "Select Headset",
+        }) as HTMLInputElement;
+        expect(headset.disabled).toBe(true);
+        expect(headset.checked).toBe(false);
+        // Keyboard $18.00 + mouse $5.00; the sold-out line is not counted.
+        expect(screen.getByText("$23.00")).not.toBeNull();
+
+        const interaction = userEvent.setup();
+        await interaction.click(
+            screen.getByRole("checkbox", { name: "Select Keyboard" }),
+        );
+        expect(
+            screen
+                .getByRole("link", { name: "Continue to checkout" })
+                .getAttribute("href"),
+        ).toBe(`/checkout?items=${mouseItem.id}`);
+        expect(screen.getAllByText("$5.00").length).toBeGreaterThan(0);
+
+        await interaction.click(
+            screen.getByRole("checkbox", { name: "Select Mouse" }),
+        );
+        expect(
+            screen.queryByRole("link", { name: "Continue to checkout" }),
+        ).toBeNull();
+        expect(
+            screen.getByText("Select items to continue to checkout."),
+        ).not.toBeNull();
+
+        await interaction.click(
+            screen.getByRole("checkbox", { name: "Select all" }),
+        );
+        expect(
+            screen
+                .getByRole("link", { name: "Continue to checkout" })
+                .getAttribute("href"),
+        ).toBe("/checkout");
     });
 
     it("shows the empty cart message", async () => {

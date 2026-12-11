@@ -8,6 +8,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import request from 'supertest';
 import { CartModule } from '../src/cart/cart.module';
 import { OrdersModule } from '../src/orders/orders.module';
+import { RecommendationsModule } from '../src/recommendations/recommendations.module';
 import { DatabaseService } from '../src/db/database/database.service';
 import { configureApp } from '../src/configure-app';
 import { testEnvSchema } from '../src/config/test-env.schema';
@@ -36,6 +37,11 @@ type OrderResponse = {
   id: string;
   status: string;
   totalAmount: string;
+  paymentStatus?: string;
+  paymentMethod?: string | null;
+  cardLast4?: string | null;
+  deliveryAddress?: string | null;
+  deliveryLat?: string | null;
   items: {
     productId: string | null;
     productName: string;
@@ -104,13 +110,17 @@ async function add(buyer: Buyer, productId: string, quantity: number) {
   return response;
 }
 
-async function checkout(buyer: Buyer, key: string = randomUUID()) {
+async function checkout(
+  buyer: Buyer,
+  key: string = randomUUID(),
+  body: Record<string, unknown> = {},
+) {
   const response = await request(app.getHttpServer())
     .post('/orders')
     .set('Cookie', buyer.cookie)
     .set('Origin', origin)
     .set('Idempotency-Key', key)
-    .send({});
+    .send(body);
   if (response.status === 201) orderIds.add(bodyAs<OrderResponse>(response).id);
   return response;
 }
@@ -140,6 +150,7 @@ beforeAll(async () => {
       }),
       CartModule,
       OrdersModule,
+      RecommendationsModule,
     ],
   })
     .overrideProvider(DatabaseService)
@@ -473,6 +484,50 @@ describe('Guarded cart and order routes', () => {
     expect(await stock(item.id)).toBe(2);
   });
 
+  it('records delivery and a simulated card payment, then refunds on cancel', async () => {
+    const owner = await buyer();
+    const item = await product(3);
+    expect((await add(owner, item.id, 1)).status).toBe(201);
+    const placed = await checkout(owner, randomUUID(), {
+      delivery: {
+        method: 'courier',
+        address: 'Moscow, Tverskaya street 1',
+        lat: 55.757,
+        lng: 37.615,
+      },
+      payment: { method: 'card', cardLast4: '4242' },
+    });
+    expect(placed.status).toBe(201);
+    const order = bodyAs<OrderResponse>(placed);
+    expect(order).toMatchObject({
+      paymentStatus: 'paid',
+      paymentMethod: 'card',
+      cardLast4: '4242',
+      deliveryAddress: 'Moscow, Tverskaya street 1',
+      deliveryLat: '55.757000',
+    });
+    const cancelled = await request(app.getHttpServer())
+      .patch(`/orders/${order.id}`)
+      .set('Cookie', owner.cookie)
+      .set('Origin', origin)
+      .send({ status: 'cancelled' })
+      .expect(200);
+    expect(bodyAs<OrderResponse>(cancelled).paymentStatus).toBe('refunded');
+  });
+
+  it('keeps cash orders unpaid', async () => {
+    const owner = await buyer();
+    const item = await product(3);
+    expect((await add(owner, item.id, 1)).status).toBe(201);
+    const placed = await checkout(owner, randomUUID(), {
+      payment: { method: 'cash' },
+    });
+    expect(bodyAs<OrderResponse>(placed)).toMatchObject({
+      paymentStatus: 'unpaid',
+      paymentMethod: 'cash',
+    });
+  });
+
   it('returns 409 and rolls back cancellation if seller stock cannot fit the restoration', async () => {
     const owner = await buyer();
     const items = [await product(2), await product(2)].sort((left, right) =>
@@ -532,6 +587,88 @@ describe('Guarded cart and order routes', () => {
     expect(bodyAs<OrderResponse>(await checkout(owner, key))).toEqual(order);
     expect(await stock(first.id)).toBe(3);
     expect(await stock(second.id)).toBe(3);
+  });
+
+  it('checks out only the selected cart items and keeps the rest', async () => {
+    const owner = await buyer();
+    const bought = await product(5, '3.00', 0);
+    const kept = await product(5, '4.00', 0);
+    const boughtItem = bodyAs<ItemResponse>(await add(owner, bought.id, 2));
+    const keptItem = bodyAs<ItemResponse>(await add(owner, kept.id, 1));
+
+    for (const itemIds of [[], ['invalid'], [boughtItem.id, boughtItem.id]]) {
+      expect((await checkout(owner, randomUUID(), { itemIds })).status).toBe(
+        400,
+      );
+    }
+    expect(
+      (await checkout(owner, randomUUID(), { itemIds: [randomUUID()] })).status,
+    ).toBe(409);
+    expect(
+      (
+        await checkout(owner, randomUUID(), {
+          itemIds: [boughtItem.id, randomUUID()],
+        })
+      ).status,
+    ).toBe(409);
+    expect(await stock(bought.id)).toBe(5);
+
+    const placed = await checkout(owner, randomUUID(), {
+      itemIds: [boughtItem.id],
+    });
+    expect(placed.status).toBe(201);
+    const order = bodyAs<OrderResponse>(placed);
+    expect(order.totalAmount).toBe('6.00');
+    expect(order.items).toHaveLength(1);
+    expect(await stock(bought.id)).toBe(3);
+    expect(await stock(kept.id)).toBe(5);
+
+    const cart = await request(app.getHttpServer())
+      .get('/cart')
+      .set('Cookie', owner.cookie)
+      .expect(200);
+    expect(
+      bodyAs<{ items: ItemResponse[] }>(cart).items.map((item) => item.id),
+    ).toEqual([keptItem.id]);
+  });
+
+  it('ranks products bought in the same orders and ignores cancelled ones', async () => {
+    const target = await product(10, '1.00', 0);
+    const often = await product(10, '1.00', 0);
+    const once = await product(10, '1.00', 0);
+    const cancelledOnly = await product(10, '1.00', 0);
+    const orderWith = async (productIds: string[]) => {
+      const owner = await buyer();
+      for (const productId of productIds) await add(owner, productId, 1);
+      return { owner, order: bodyAs<OrderResponse>(await checkout(owner)) };
+    };
+    await orderWith([target.id, often.id]);
+    await orderWith([target.id, often.id, once.id]);
+    const cancelled = await orderWith([target.id, cancelledOnly.id]);
+    await request(app.getHttpServer())
+      .patch(`/orders/${cancelled.order.id}`)
+      .set('Cookie', cancelled.owner.cookie)
+      .set('Origin', origin)
+      .send({ status: 'cancelled' })
+      .expect(200);
+
+    const response = await request(app.getHttpServer())
+      .get(`/products/${target.id}/bought-together`)
+      .expect(200);
+    expect(
+      bodyAs<{ id: string; sharedOrders: number }[]>(response).map(
+        ({ id, sharedOrders }) => ({ id, sharedOrders }),
+      ),
+    ).toEqual([
+      { id: often.id, sharedOrders: 2 },
+      { id: once.id, sharedOrders: 1 },
+    ]);
+    await request(app.getHttpServer())
+      .get(`/products/${randomUUID()}/bought-together`)
+      .expect(404);
+    await request(app.getHttpServer())
+      .get('/products/not-a-uuid/bought-together')
+      .expect(400);
   });
 
   it('preserves snapshots and permits cancellation after a seller/product is deleted', async () => {

@@ -81,7 +81,7 @@ export default function Seller({ sellerId }: SellerProps) {
                             <p>This seller has no products yet.</p>
                         )}
                         {products && products.length > 0 && (
-                            <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
+                            <ul className="mt-6 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                                 {products.map((product, index) => (
                                     <li className="min-w-0" key={product.id}>
                                         <ProductTile

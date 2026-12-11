@@ -65,6 +65,11 @@ const colorValue = sql.raw(
   `(select "product_attribute_values"."value_text" from "product_attribute_values" inner join "attributes" on "attributes"."id" = "product_attribute_values"."attribute_id" where "product_attribute_values"."product_id" = "products"."id" and "attributes"."slug" = 'color')`,
 ) as SQL<string | null>;
 
+// Size may be stored as text ("M") or a number (42), so either is returned as text.
+const sizeValue = sql.raw(
+  `(select coalesce("product_attribute_values"."value_text", trim_scale("product_attribute_values"."value_number")::text) from "product_attribute_values" inner join "attributes" on "attributes"."id" = "product_attribute_values"."attribute_id" where "product_attribute_values"."product_id" = "products"."id" and "attributes"."slug" = 'size')`,
+) as SQL<string | null>;
+
 type ProductRow = typeof products.$inferSelect & {
   averageRating: string | null;
   ratingCount: number;
@@ -262,6 +267,7 @@ export class ProductsService {
               stockQuantity: products.stockQuantity,
               imageUrl: firstImageUrl,
               color: colorValue,
+              size: sizeValue,
             })
             .from(products)
             .where(eq(products.variantGroupId, product.variantGroupId))

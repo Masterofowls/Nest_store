@@ -58,8 +58,28 @@ describe('OrdersController', () => {
       location,
     } as unknown as Response);
     expect(result).toEqual(orderFixture);
-    expect(service.checkout).toHaveBeenCalledWith(sessionFixture.user.id, key);
+    expect(service.checkout).toHaveBeenCalledWith(
+      sessionFixture.user.id,
+      key,
+      undefined,
+      { delivery: undefined, payment: undefined },
+    );
     expect(location).toHaveBeenCalledWith(`/orders/${orderFixture.id}`);
+  });
+
+  it('passes selected cart item IDs to checkout', async () => {
+    service.checkout.mockResolvedValue(orderFixture);
+    const key = '00000000-0000-4000-8000-000000000014';
+    const itemIds = ['00000000-0000-4000-8000-000000000015'];
+    await controller.checkout(session, key, { itemIds }, {
+      location: jest.fn(),
+    } as unknown as Response);
+    expect(service.checkout).toHaveBeenCalledWith(
+      sessionFixture.user.id,
+      key,
+      itemIds,
+      { delivery: undefined, payment: undefined },
+    );
   });
 
   it('maps only cancellation to the owned order', async () => {

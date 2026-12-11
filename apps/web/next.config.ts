@@ -8,6 +8,24 @@ const nextConfig: NextConfig = {
     images: {
         remotePatterns: optimizedImageHosts.map((host) => ({ ...host })),
     },
+    async headers() {
+        return [
+            {
+                // Browsers must always check for a new worker version.
+                source: "/sw.js",
+                headers: [
+                    {
+                        key: "Cache-Control",
+                        value: "no-cache, no-store, must-revalidate",
+                    },
+                    {
+                        key: "Content-Type",
+                        value: "application/javascript; charset=utf-8",
+                    },
+                ],
+            },
+        ];
+    },
     async rewrites() {
         // Browsers reach the API through /backend in every environment, so
         // auth cookies stay first-party on the web app's domain.

@@ -23,7 +23,7 @@ import {
   checkoutBodySchema,
   orderQuerySchema,
 } from './order.schema';
-import type { OrderQuery } from './order.schema';
+import type { CheckoutBody, OrderQuery } from './order.schema';
 import { OrdersService } from './orders.service';
 
 @Controller('orders')
@@ -53,10 +53,15 @@ export class OrdersController {
     @Req() request: SessionRequest,
     @Headers('idempotency-key') key: string,
     @Body(new ZodValidationPipe(checkoutBodySchema))
-    _input: Record<string, never>,
+    input: CheckoutBody,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const order = await this.orders.checkout(sessionUserId(request), key);
+    const order = await this.orders.checkout(
+      sessionUserId(request),
+      key,
+      input.itemIds,
+      { delivery: input.delivery, payment: input.payment },
+    );
     response.location(`/orders/${order.id}`);
     return order;
   }

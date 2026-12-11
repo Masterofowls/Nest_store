@@ -3,8 +3,11 @@ import { cacheLife } from "next/cache";
 import { Suspense } from "react";
 import ProductItem from "@/components/ProductItem";
 import { getProductDetail } from "@/entities/product/api/get-product-detail";
+import { productHref } from "@/entities/product/model/product.schema";
 import { serverApiOrigin } from "@/shared/config/server-api-origin";
+import { siteUrl } from "@/shared/config/site-url";
 import {
+    productBreadcrumbs,
     productMetaDescription,
     productStructuredData,
     serializeStructuredData,
@@ -40,8 +43,10 @@ export async function generateMetadata({
     return {
         title: product.name,
         description,
+        alternates: { canonical: productHref(product) },
         openGraph: {
             type: "website",
+            url: productHref(product),
             title: product.name,
             description,
             ...(product.imageUrl
@@ -65,9 +70,10 @@ async function ProductPageContent({ params }: ProductPageProps) {
                     type="application/ld+json"
                     // biome-ignore lint/security/noDangerouslySetInnerHtml: serialized JSON with "<" escaped
                     dangerouslySetInnerHTML={{
-                        __html: serializeStructuredData(
+                        __html: serializeStructuredData([
                             productStructuredData(product),
-                        ),
+                            productBreadcrumbs(product, siteUrl().origin),
+                        ]),
                     }}
                 />
             )}

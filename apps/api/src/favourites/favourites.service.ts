@@ -4,7 +4,8 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, sql } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import { isPostgresConstraint } from '../common/postgres-constraint';
 import { DatabaseService } from '../db/database/database.service';
 import { favourites, products } from '../db/schema';
@@ -17,6 +18,33 @@ const favouriteFields = {
   createdAt: favourites.createdAt,
 };
 
+const firstImageUrl = sql.raw(
+  `(select "product_images"."url" from "product_images" where "product_images"."product_id" = "favourites"."product_id" and "product_images"."status" = 'ready' order by "product_images"."created_at", "product_images"."id" limit 1)`,
+) as SQL<string | null>;
+const effectivePrice = sql`round(${products.price} * (100 - ${products.discountPercent}) / 100.0, 2)`;
+
+// Products deleted after saving keep their name but have no live price.
+const listFields = {
+  ...favouriteFields,
+  price: products.price,
+  discountPercent: products.discountPercent,
+  stockQuantity: products.stockQuantity,
+  imageUrl: firstImageUrl,
+};
+
+const sortOrders: Record<FavouriteQuery['sort'], SQL[]> = {
+  newest: [desc(favourites.createdAt), desc(favourites.id)],
+  oldest: [asc(favourites.createdAt), asc(favourites.id)],
+  price_asc: [sql`${effectivePrice} asc nulls last`, asc(favourites.id)],
+  price_desc: [sql`${effectivePrice} desc nulls last`, asc(favourites.id)],
+  name: [asc(favourites.productName), asc(favourites.id)],
+  discount: [
+    sql`${products.discountPercent} desc nulls last`,
+    desc(favourites.createdAt),
+    asc(favourites.id),
+  ],
+};
+
 @Injectable()
 export class FavouritesService {
   constructor(private readonly database: DatabaseService) {}
@@ -24,17 +52,19 @@ export class FavouritesService {
   findAll(userId: string, query: FavouriteQuery) {
     const search = query.search?.toLowerCase();
     return this.database.db
-      .select(favouriteFields)
+      .select(listFields)
       .from(favourites)
+      .leftJoin(products, eq(products.id, favourites.productId))
       .where(
         and(
           eq(favourites.userId, userId),
           search
             ? sql`strpos(lower(${favourites.productName}), ${search}) > 0`
             : undefined,
+          query.inStock === 'true' ? gt(products.stockQuantity, 0) : undefined,
         ),
       )
-      .orderBy(desc(favourites.createdAt), desc(favourites.id))
+      .orderBy(...sortOrders[query.sort])
       .limit(query.limit)
       .offset((query.page - 1) * query.limit);
   }

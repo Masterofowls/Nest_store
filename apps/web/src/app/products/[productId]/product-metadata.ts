@@ -1,5 +1,8 @@
 import { discountedUnitCents, formatCents } from "@/features/cart/model/money";
-import type { ProductDetail } from "@/entities/product/model/product.schema";
+import {
+    type ProductDetail,
+    productHref,
+} from "@/entities/product/model/product.schema";
 
 const DESCRIPTION_LIMIT = 160;
 
@@ -43,6 +46,24 @@ export function productStructuredData(product: ProductDetail) {
                   },
               }
             : {}),
+    };
+}
+
+export function productBreadcrumbs(product: ProductDetail, origin: string) {
+    const items = [
+        { name: "Home", url: `${origin}/` },
+        { name: "Catalog", url: `${origin}/catalog` },
+        { name: product.name, url: `${origin}${productHref(product)}` },
+    ];
+    return {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: items.map((item, index) => ({
+            "@type": "ListItem",
+            position: index + 1,
+            name: item.name,
+            item: item.url,
+        })),
     };
 }
 

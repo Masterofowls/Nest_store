@@ -4,6 +4,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { queryMock } from '../../test/query.mock';
 import { DatabaseService } from '../db/database/database.service';
@@ -99,7 +100,7 @@ describe('FavouritesService', () => {
 
   it('bounds the own-user list including deleted-product snapshots', async () => {
     await expect(
-      service.findAll('buyer', { page: 2, limit: 3 }),
+      service.findAll('buyer', { page: 2, limit: 3, sort: 'newest' }),
     ).resolves.toEqual([favourite]);
     expect(mutation.limit).toHaveBeenCalledWith(3);
     expect(mutation.offset).toHaveBeenCalledWith(3);
@@ -108,6 +109,21 @@ describe('FavouritesService', () => {
     const dialect = new PgDialect();
     expect(dialect.sqlToQuery(predicate).params).toEqual(['buyer']);
     expect(dialect.sqlToQuery(predicate).sql).toContain('"user_id"');
+  });
+
+  it('filters to in-stock products and sorts by effective price', async () => {
+    await service.findAll('buyer', {
+      page: 1,
+      limit: 10,
+      sort: 'price_asc',
+      inStock: 'true',
+    });
+    const dialect = new PgDialect();
+    const predicate = mutation.where.mock.calls[0][0];
+    if (!predicate) throw new Error('Missing favourite predicate');
+    expect(dialect.sqlToQuery(predicate).sql).toContain('"stock_quantity" >');
+    const [first] = mutation.orderBy.mock.calls[0] as [SQL];
+    expect(dialect.sqlToQuery(first).sql).toContain('asc nulls last');
   });
 
   it('uses both owner and row ID when deleting', async () => {

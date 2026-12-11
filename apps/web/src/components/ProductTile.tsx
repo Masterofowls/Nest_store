@@ -65,7 +65,7 @@ export default function ProductTile({
 
     return (
         <article
-            className={`group relative flex h-full flex-col gap-3 ${isCard ? "rounded-panel bg-store-surface p-5 text-center transition-shadow duration-300 hover:shadow-card sm:p-6" : ""}`}
+            className={`group relative flex h-full flex-col gap-1.5 ${isCard ? "rounded-panel bg-store-surface p-4 transition-shadow duration-300 hover:shadow-card" : ""}`}
         >
             <div className="relative aspect-square overflow-hidden rounded-tile bg-store-tile">
                 {imageUrls.length > 0 ? (
@@ -81,7 +81,7 @@ export default function ProductTile({
                                         : `${product.name}, photo ${index + 1}`,
                             }))}
                             label={`Photos of ${product.name}`}
-                            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 240px"
+                            sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1280px) 20vw, 240px"
                             href={productHref(product)}
                             eager={imageLoading}
                             priority={imagePriority}
@@ -109,45 +109,40 @@ export default function ProductTile({
                         No product image available.
                     </p>
                 )}
+                {badge && (
+                    <p className="pointer-events-none absolute top-2 left-2 z-[2] rounded-md bg-store-tag px-1.5 py-0.5 text-[0.6875rem] font-bold text-store-tag-ink">
+                        {badge}
+                    </p>
+                )}
                 <TileFavouriteToggle
                     productId={product.id}
                     productName={product.name}
                 />
             </div>
 
-            <div className="flex flex-col gap-1">
-                {badge && (
-                    <p className="text-xs font-semibold text-store-tag">
-                        {badge}
-                    </p>
-                )}
-                {product.brand && (
-                    <p className="text-xs text-store-muted">
-                        {product.brand.name}
-                    </p>
-                )}
-                <h3
-                    className={`line-clamp-2 leading-snug font-semibold tracking-[-0.01em] ${isCard ? "text-xl" : "text-[0.9375rem]"}`}
+            <ProductPrice
+                price={product.price}
+                discountPercent={product.discountPercent}
+            />
+
+            <h3 className="line-clamp-2 text-sm leading-snug font-normal tracking-normal">
+                <Link
+                    className={`text-store-ink after:absolute after:inset-0 hover:text-store-primary ${isCard ? "after:rounded-panel" : "after:rounded-tile"}`}
+                    href={productHref(product)}
                 >
-                    <Link
-                        className={`text-store-ink after:absolute after:inset-0 hover:text-store-ink ${isCard ? "after:rounded-panel" : "after:rounded-tile"}`}
-                        href={productHref(product)}
-                    >
-                        {product.name}
-                    </Link>
-                </h3>
-            </div>
+                    {product.brand &&
+                        !product.name
+                            .toLowerCase()
+                            .startsWith(product.brand.name.toLowerCase()) && (
+                            <span className="font-semibold">
+                                {product.brand.name}{" "}
+                            </span>
+                        )}
+                    {product.name}
+                </Link>
+            </h3>
 
-            <div className={isCard ? "flex justify-center" : ""}>
-                <ProductPrice
-                    price={product.price}
-                    discountPercent={product.discountPercent}
-                />
-            </div>
-
-            <div
-                className={`mt-auto flex flex-col gap-0.5 text-xs text-store-muted ${isCard ? "items-center" : ""}`}
-            >
+            <div className="mt-auto flex flex-col gap-0.5 text-xs text-store-muted">
                 {product.ratingCount !== undefined ? (
                     product.averageRating != null && product.ratingCount > 0 ? (
                         <p className="flex items-center gap-1">
@@ -184,7 +179,11 @@ export default function ProductTile({
                 ) : (
                     <p>No reviews yet.</p>
                 )}
-                {delivery && <p className="text-store-ink">{delivery}</p>}
+                {delivery && (
+                    <p className="font-semibold text-store-primary">
+                        {delivery}
+                    </p>
+                )}
                 {isLowStock && (
                     <p className="font-medium text-store-sale">
                         Only {product.stockQuantity} left

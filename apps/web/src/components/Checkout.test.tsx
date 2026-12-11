@@ -29,13 +29,26 @@ const product = {
     price: "10.00",
 };
 const orderId = "00000000-0000-4000-8000-000000000006";
+const address = {
+    id: "00000000-0000-4000-8000-000000000008",
+    label: "Home",
+    address: "221B Baker Street, London",
+    lat: "51.523767",
+    lng: "-0.158555",
+    isDefault: true,
+    createdAt: "2026-01-02T03:04:05.000Z",
+};
+const addressesHandler = http.get(`${api}/addresses`, () =>
+    HttpResponse.json([address]),
+);
 
 describe("Checkout", () => {
-    it("sends no card details and navigates to the created order", async () => {
+    it("sends only the card's last digits with the delivery address", async () => {
         let body: unknown;
         let key = "";
         server.use(
             http.get(`${api}/users/me`, () => HttpResponse.json(user)),
+            addressesHandler,
             http.get(`${api}/cart`, () =>
                 HttpResponse.json({
                     id: "00000000-0000-4000-8000-000000000005",
@@ -86,19 +99,28 @@ describe("Checkout", () => {
         await events.type(screen.getByLabelText("Expiry (MM/YY)"), "12/99");
         await events.type(screen.getByLabelText("CVC"), "123");
         await events.click(
-            screen.getByRole("button", { name: "Place test order" }),
+            screen.getByRole("button", { name: "Pay and place order" }),
         );
         expect(
             await screen.findByRole("heading", { name: "Checkout" }),
         ).not.toBeNull();
-        expect(body).toEqual({});
+        expect(body).toEqual({
+            delivery: {
+                method: "courier",
+                address: address.address,
+                lat: 51.523767,
+                lng: -0.158555,
+            },
+            payment: { method: "card", cardLast4: "1111" },
+        });
         expect(key).toMatch(/^[0-9a-f-]{36}$/i);
-        expect(push).toHaveBeenCalledWith(`/orders/${orderId}`);
+        expect(push).toHaveBeenCalledWith(`/orders/${orderId}?placed=1`);
     });
 
     it("explains checkout conflicts from an empty or changed cart", async () => {
         server.use(
             http.get(`${api}/users/me`, () => HttpResponse.json(user)),
+            addressesHandler,
             http.get(`${api}/cart`, () =>
                 HttpResponse.json({
                     id: "00000000-0000-4000-8000-000000000005",
@@ -132,7 +154,7 @@ describe("Checkout", () => {
         await events.type(screen.getByLabelText("Expiry (MM/YY)"), "12/99");
         await events.type(screen.getByLabelText("CVC"), "123");
         await events.click(
-            screen.getByRole("button", { name: "Place test order" }),
+            screen.getByRole("button", { name: "Pay and place order" }),
         );
         expect(
             await screen.findByText(
@@ -145,6 +167,7 @@ describe("Checkout", () => {
         let orderRequests = 0;
         server.use(
             http.get(`${api}/users/me`, () => HttpResponse.json(user)),
+            addressesHandler,
             http.get(`${api}/cart`, () =>
                 HttpResponse.json({
                     id: "00000000-0000-4000-8000-000000000005",
@@ -176,7 +199,7 @@ describe("Checkout", () => {
         await events.type(screen.getByLabelText("Expiry (MM/YY)"), "12/99");
         await events.type(screen.getByLabelText("CVC"), "123");
         await events.click(
-            screen.getByRole("button", { name: "Place test order" }),
+            screen.getByRole("button", { name: "Pay and place order" }),
         );
         expect(
             await screen.findByText("Enter a valid card number"),

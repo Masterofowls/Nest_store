@@ -34,6 +34,8 @@ type CatalogProps = {
     initialCategoryId?: string;
     initialBrandIds?: string[];
     initialAttributes?: AttributeSelection;
+    initialSort?: ProductSort | "";
+    initialDiscounted?: boolean;
 };
 
 // Keeps brand and attribute choices in the address so a filtered catalog can
@@ -58,16 +60,18 @@ export default function Catalog({
     initialCategoryId = "",
     initialBrandIds = [],
     initialAttributes = {},
+    initialSort = "",
+    initialDiscounted = false,
 }: CatalogProps) {
     // The header search sends queries here through the address, so the page
     // shows the query instead of a second search box.
     const search = initialSearch;
-    const [sort, setSort] = useState<ProductSort | "">("");
+    const [sort, setSort] = useState<ProductSort | "">(initialSort);
     const [filters, setFilters] = useState<CatalogFilters>({
         categoryId: initialCategoryId,
         minPrice: "",
         maxPrice: "",
-        discounted: false,
+        discounted: initialDiscounted,
         inStock: false,
         brandIds: initialBrandIds,
         attributes: initialAttributes,
@@ -221,7 +225,7 @@ export default function Catalog({
                     {products && products.length > 0 && (
                         <>
                             {isFetching && <output>Updating products…</output>}
-                            <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                            <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                                 {products.map((product) => (
                                     <li className="min-w-0" key={product.id}>
                                         <ProductTile product={product} />

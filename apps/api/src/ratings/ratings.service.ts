@@ -4,7 +4,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import { isPostgresConstraint } from '../common/postgres-constraint';
 import { DatabaseService } from '../db/database/database.service';
 import { products, ratings } from '../db/schema';
@@ -14,6 +14,12 @@ import type {
   UpdateRatingInput,
 } from './rating.schema';
 
+// Full table names: Drizzle drops the prefix from interpolated columns in
+// single-table selects, which would make "id" resolve to the inner table.
+const ratingImageList = sql.raw(
+  `coalesce((select json_agg(json_build_object('id', "rating_images"."id", 'url', "rating_images"."url") order by "rating_images"."created_at", "rating_images"."id") from "rating_images" where "rating_images"."rating_id" = "ratings"."id" and "rating_images"."status" = 'ready'), '[]'::json)`,
+) as SQL<{ id: string; url: string }[]>;
+
 const ratingFields = {
   id: ratings.id,
   productId: ratings.productId,
@@ -22,6 +28,7 @@ const ratingFields = {
   comment: ratings.comment,
   createdAt: ratings.createdAt,
   updatedAt: ratings.updatedAt,
+  images: ratingImageList,
 };
 
 @Injectable()

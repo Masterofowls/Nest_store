@@ -28,7 +28,14 @@ describe('Favourite request schemas', () => {
       page: 2,
       limit: 3,
       search: 'Keyboard',
+      sort: 'newest',
     });
+    expect(favouriteQuerySchema.parse({ sort: 'price_desc' }).sort).toBe(
+      'price_desc',
+    );
+    expect(favouriteQuerySchema.safeParse({ sort: 'id; drop' }).success).toBe(
+      false,
+    );
     expect(favouriteQuerySchema.safeParse({ limit: '101' }).success).toBe(
       false,
     );

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import BrandMark from "./BrandMark";
 import type { ComponentType, ReactNode, SVGProps } from "react";
 import { useAppSelector } from "@/app/hooks";
 import { selectComparedIds } from "@/features/compare/model/compareSlice";
@@ -24,30 +25,42 @@ type ShortcutLinkProps = {
     href: string;
     icon: ComponentType<SVGProps<SVGSVGElement>>;
     count?: number;
+    // Singular and plural words read after the count by screen readers.
+    countNoun?: [string, string];
     children: ReactNode;
 };
 
+// Icon with its label underneath on wide screens, and a red count badge.
 function ShortcutLink({
     href,
     icon: Icon,
     count,
+    countNoun = ["item", "items"],
     children,
 }: ShortcutLinkProps) {
     return (
         <Link
-            className="relative flex min-h-11 min-w-11 items-center justify-center rounded-control text-store-ink/80 hover:text-store-ink"
+            className="relative flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-control px-1.5 text-store-ink hover:text-store-primary"
             href={href}
         >
-            <Icon className="size-[1.375rem]" />
             <span className="sr-only">{children}</span>
-            {count !== undefined && count > 0 && (
-                <span className="absolute top-1 left-1/2 ml-1 min-w-[1.125rem] rounded-full bg-store-ink px-1 text-center text-[0.625rem] leading-[1.125rem] font-semibold text-white">
-                    {count}
-                    <span className="sr-only">
-                        {count === 1 ? " item" : " items"}
+            <span className="relative">
+                <Icon className="size-6" />
+                {count !== undefined && count > 0 && (
+                    <span className="absolute -top-1.5 left-3.5 min-w-[1.125rem] rounded-full bg-store-sale px-1 text-center text-[0.625rem] leading-[1.125rem] font-bold text-white">
+                        {count > 99 ? "99+" : count}
+                        <span className="sr-only">
+                            {` ${count === 1 ? countNoun[0] : countNoun[1]}`}
+                        </span>
                     </span>
-                </span>
-            )}
+                )}
+            </span>
+            <span
+                aria-hidden="true"
+                className="hidden max-w-20 truncate text-xs lg:block"
+            >
+                {children}
+            </span>
         </Link>
     );
 }
@@ -61,16 +74,17 @@ export default function Header() {
     } = useGetCurrentUserQuery();
     const [signOut, { isLoading: isSigningOut, isError: isSignOutError }] =
         useSignOutMutation();
-    const { cartCount, favouriteCount } = useShopCounts();
+    const { cartCount, favouriteCount, activeOrderCount } = useShopCounts();
     const comparedCount = useAppSelector(selectComparedIds).length;
 
     return (
-        <header className="relative z-30 border-b border-black/[0.06] bg-store-glass backdrop-blur-xl backdrop-saturate-150 sm:sticky sm:top-0">
-            <div className="mx-auto grid max-w-[1280px] grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 px-4 py-2 sm:px-6 lg:grid-cols-[auto_minmax(0,36rem)_1fr] lg:gap-x-6 lg:px-8">
+        <header className="relative z-30 border-b border-store-border bg-store-surface sm:sticky sm:top-0">
+            <div className="mx-auto grid max-w-[1440px] grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:gap-x-5 lg:px-8">
                 <Link
-                    className="font-display text-lg font-semibold tracking-display text-store-ink hover:text-store-ink/70"
+                    className="flex items-center gap-2 font-display text-[1.625rem] leading-none font-black tracking-[-0.04em] text-store-primary hover:text-store-primary-hover"
                     href="/"
                 >
+                    <BrandMark className="size-8 shrink-0" />
                     SelMe
                 </Link>
 
@@ -98,7 +112,15 @@ export default function Header() {
                         {user ? (
                             <>
                                 <li>
-                                    <ShortcutLink href="/orders" icon={BoxIcon}>
+                                    <ShortcutLink
+                                        href="/orders"
+                                        icon={BoxIcon}
+                                        count={activeOrderCount}
+                                        countNoun={[
+                                            "active order",
+                                            "active orders",
+                                        ]}
+                                    >
                                         Orders
                                     </ShortcutLink>
                                 </li>
@@ -145,7 +167,7 @@ export default function Header() {
             {user && (
                 <nav
                     aria-label="Main"
-                    className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8"
+                    className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8"
                 >
                     <ul className="flex flex-wrap items-center gap-x-5 text-xs text-store-muted">
                         <li>
@@ -182,7 +204,7 @@ export default function Header() {
             <CategoryChips />
             {isError && (
                 <p
-                    className="mx-auto max-w-[1280px] px-4 pb-3 text-store-danger"
+                    className="mx-auto max-w-[1440px] px-4 pb-3 text-store-danger"
                     role="alert"
                 >
                     Couldn't check your session.{" "}
@@ -193,7 +215,7 @@ export default function Header() {
             )}
             {isSignOutError && (
                 <p
-                    className="mx-auto max-w-[1280px] px-4 pb-3 text-store-danger"
+                    className="mx-auto max-w-[1440px] px-4 pb-3 text-store-danger"
                     role="alert"
                 >
                     Couldn't sign out. Try again.

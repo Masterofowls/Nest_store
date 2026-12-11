@@ -2,7 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
-import { useGetProductsQuery } from "@/shared/api/baseApi";
+import {
+    useGetCategoriesQuery,
+    useGetProductsQuery,
+} from "@/shared/api/baseApi";
+import { groupCategories } from "./CatalogMenu";
 import { SearchIcon } from "./StoreIcons";
 
 const suggestionDelayMs = 250;
@@ -16,6 +20,9 @@ export default function HeaderSearch() {
     const [debounced, setDebounced] = useState("");
     const [isOpen, setIsOpen] = useState(false);
     const [activeIndex, setActiveIndex] = useState(-1);
+    const [categoryId, setCategoryId] = useState("");
+    const { data: categories } = useGetCategoriesQuery();
+    const groups = groupCategories(categories);
 
     useEffect(() => {
         const timer = setTimeout(
@@ -26,7 +33,12 @@ export default function HeaderSearch() {
     }, [value]);
 
     const { currentData: suggestions = [] } = useGetProductsQuery(
-        { search: debounced, limit: 6, page: 1 },
+        {
+            search: debounced,
+            limit: 6,
+            page: 1,
+            ...(categoryId ? { categoryId } : {}),
+        },
         { skip: debounced.length < minimumQueryLength },
     );
     const showList =
@@ -80,14 +92,40 @@ export default function HeaderSearch() {
                 <form
                     action="/catalog"
                     method="get"
-                    className="flex min-w-0 flex-1 rounded-control bg-store-tile transition-shadow duration-150 focus-within:bg-store-surface focus-within:shadow-[0_0_0_2px_var(--color-store-primary)]"
+                    className="flex min-w-0 flex-1 overflow-hidden rounded-control border-2 border-store-primary bg-store-surface focus-within:ring-4 focus-within:ring-store-primary/25"
                     onSubmit={() => setIsOpen(false)}
                 >
+                    {groups.length > 0 && (
+                        <>
+                            <label
+                                htmlFor="site-search-category"
+                                className="sr-only"
+                            >
+                                Search in
+                            </label>
+                            <select
+                                id="site-search-category"
+                                name={categoryId ? "category" : undefined}
+                                className="hidden min-h-10 max-w-44 shrink-0 rounded-none border-0 border-r border-store-border bg-store-tile py-0 pr-8 pl-3 text-sm hover:border-store-border md:block"
+                                value={categoryId}
+                                onChange={(event) =>
+                                    setCategoryId(event.currentTarget.value)
+                                }
+                            >
+                                <option value="">All categories</option>
+                                {groups.map((group) => (
+                                    <option key={group.id} value={group.id}>
+                                        {group.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </>
+                    )}
                     <label htmlFor="site-search" className="sr-only">
                         Search the store
                     </label>
                     <input
-                        className="min-h-10 min-w-0 flex-1 rounded-control border-0 bg-transparent px-4 text-[0.9375rem] hover:border-0 focus-visible:outline-none"
+                        className="min-h-10 min-w-0 flex-1 rounded-none border-0 bg-transparent px-3 text-[0.9375rem] hover:border-0 focus-visible:outline-none"
                         id="site-search"
                         name="search"
                         type="search"
@@ -112,7 +150,7 @@ export default function HeaderSearch() {
                         onKeyDown={handleKeyDown}
                     />
                     <button
-                        className="min-h-10 min-w-11 rounded-control bg-transparent px-3 text-store-muted hover:bg-store-tile-hover hover:text-store-ink"
+                        className="m-0.5 min-h-9 min-w-12 rounded-[9px] bg-store-primary px-3 text-white hover:bg-store-primary-hover"
                         type="submit"
                     >
                         <SearchIcon className="size-5" />

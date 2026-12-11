@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
 import { DatabaseService } from '../db/database/database.service';
-import { productImages, storageCleanup } from '../db/schema';
+import {
+  productImages,
+  ratingImages,
+  storageCleanup,
+  user,
+} from '../db/schema';
 import { StorageService } from './storage.service';
 
 @Injectable()
@@ -20,6 +25,14 @@ export class ImageCleanupService {
           sql`${productImages.createdAt} < now() - interval '1 hour'`,
         ),
       );
+    await this.database.db
+      .delete(ratingImages)
+      .where(
+        and(
+          eq(ratingImages.status, 'pending'),
+          sql`${ratingImages.createdAt} < now() - interval '1 hour'`,
+        ),
+      );
     const pending = await this.database.db
       .select()
       .from(storageCleanup)
@@ -27,6 +40,8 @@ export class ImageCleanupService {
         and(
           sql`${storageCleanup.notBefore} <= now()`,
           sql`not exists (select 1 from ${productImages} where ${productImages.path} = ${storageCleanup.path})`,
+          sql`not exists (select 1 from ${ratingImages} where ${ratingImages.path} = ${storageCleanup.path})`,
+          sql`not exists (select 1 from ${user} where ${user.avatarPath} = ${storageCleanup.path})`,
         ),
       )
       .orderBy(storageCleanup.createdAt, storageCleanup.path)

@@ -130,7 +130,7 @@ describe("ProductList", () => {
         expect(screen.queryByText("Average rating")).toBeNull();
         expect(requestedLimit).toBe("3");
         expect(requestedProductQuery?.get("page")).toBe("1");
-        expect(requestedProductQuery?.get("limit")).toBe("10");
+        expect(requestedProductQuery?.get("limit")).toBe("18");
         expect(requestedProductQuery?.has("search")).toBe(false);
     });
 
@@ -232,7 +232,7 @@ describe("ProductList", () => {
                                   name: "Keyboard 11",
                               },
                           ]
-                        : Array.from({ length: 10 }, (_, index) => ({
+                        : Array.from({ length: 18 }, (_, index) => ({
                               ...product,
                               id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
                               name: `Keyboard ${index + 1}`,
@@ -273,7 +273,7 @@ describe("ProductList", () => {
                 return HttpResponse.json(
                     page === "2"
                         ? []
-                        : Array.from({ length: 10 }, (_, index) => ({
+                        : Array.from({ length: 18 }, (_, index) => ({
                               ...product,
                               id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
                               name: `Keyboard ${index + 1}`,
@@ -299,6 +299,6 @@ describe("ProductList", () => {
                 screen.queryByRole("button", { name: "Show more" }),
             ).toBeNull();
         });
-        expect(screen.getAllByRole("article")).toHaveLength(10);
+        expect(screen.getAllByRole("article")).toHaveLength(18);
     });
 });

@@ -88,15 +88,19 @@ describe("Dashboard", () => {
                 const url = new URL(request.url);
                 // The popular shelf has its own request; keep it empty so the
                 // feed's product names stay unique.
-                if (url.searchParams.get("sort") === "popular") {
+                // Popular shelf and promo tiles use a sort or filter.
+                if (
+                    url.searchParams.has("sort") ||
+                    url.searchParams.has("discounted")
+                ) {
                     return HttpResponse.json([]);
                 }
                 const page = url.searchParams.get("page");
                 requests.push({ page, search: url.searchParams.get("search") });
                 return HttpResponse.json(
                     page === "2"
-                        ? makeProducts("Keyboard", 11, 1)
-                        : makeProducts("Keyboard", 1, 10),
+                        ? makeProducts("Keyboard", 19, 1)
+                        : makeProducts("Keyboard", 1, 18),
                 );
             }),
             ...emptyProductDetails(),
@@ -106,7 +110,7 @@ describe("Dashboard", () => {
 
         expect(
             await screen.findByRole("heading", {
-                name: "All products",
+                name: "Recommended for you",
             }),
         ).not.toBeNull();
         await screen.findByRole("heading", { name: "Keyboard 1" });
@@ -119,7 +123,7 @@ describe("Dashboard", () => {
             .setup()
             .click(screen.getByRole("button", { name: "Show more" }));
         expect(
-            await screen.findByRole("heading", { name: "Keyboard 11" }),
+            await screen.findByRole("heading", { name: "Keyboard 19" }),
         ).not.toBeNull();
         expect(requests.map((request) => request.page)).toEqual(["1", "2"]);
         expect(requests.every((request) => request.search === null)).toBe(true);

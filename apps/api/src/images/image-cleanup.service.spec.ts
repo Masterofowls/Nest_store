@@ -42,13 +42,15 @@ describe('Durable product image cleanup', () => {
     const sql = new PgDialect().sqlToQuery(condition).sql;
     expect(sql).toContain('<= now()');
     expect(sql).toContain('not exists');
-    expect(deleteRows).toHaveBeenCalledTimes(2);
+    // Expired pending product and review photos, then the removed queue entry.
+    expect(deleteRows).toHaveBeenCalledTimes(3);
   });
   it('leaves a failed object queued and propagates the failure', async () => {
     const failure = new Error('Storage unavailable');
     remove.mockRejectedValueOnce(failure);
     await expect(service.flush()).rejects.toBe(failure);
-    expect(deleteRows).toHaveBeenCalledTimes(1);
+    // Only the two expiry deletes ran; the queue entry stays.
+    expect(deleteRows).toHaveBeenCalledTimes(2);
   });
   it('reports no work when the queue is empty', async () => {
     pending.limit.mockResolvedValue([]);

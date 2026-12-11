@@ -12,7 +12,7 @@ export default function CategoryChips() {
     return (
         <nav
             aria-label="Categories"
-            className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8"
+            className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8"
         >
             <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1.5">
                 {groups.map((group) => (

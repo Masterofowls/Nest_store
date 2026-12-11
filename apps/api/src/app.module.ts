@@ -20,6 +20,8 @@ import { BannersModule } from './banners/banners.module';
 import { AdminModule } from './admin/admin.module';
 import { BrandsModule } from './brands/brands.module';
 import { AttributesModule } from './attributes/attributes.module';
+import { QuestionsModule } from './questions/questions.module';
+import { AddressesModule } from './addresses/addresses.module';
 
 @Module({
   imports: [
@@ -46,6 +48,8 @@ import { AttributesModule } from './attributes/attributes.module';
     AdminModule,
     BrandsModule,
     AttributesModule,
+    QuestionsModule,
+    AddressesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

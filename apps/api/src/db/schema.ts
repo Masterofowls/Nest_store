@@ -22,6 +22,10 @@ export const user = pgTable('user', {
   emailVerified: boolean('email_verified').default(false).notNull(),
   isAdmin: boolean('is_admin').default(false).notNull(),
   image: text('image'),
+  // Set only for avatars uploaded to our storage; a trigger queues the old
+  // object for removal when they change or the account is deleted.
+  avatarBucket: text('avatar_bucket'),
+  avatarPath: text('avatar_path'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at')
     .defaultNow()
@@ -353,6 +357,15 @@ export const orders = pgTable(
     status: text('status').notNull().default('pending'),
     checkoutKey: text('checkout_key'),
     totalAmount: numeric('total_amount', { precision: 10, scale: 2 }).notNull(),
+    // Delivery and payment are snapshots; older orders have none.
+    deliveryMethod: text('delivery_method'),
+    deliveryAddress: text('delivery_address'),
+    deliveryLat: numeric('delivery_lat', { precision: 9, scale: 6 }),
+    deliveryLng: numeric('delivery_lng', { precision: 9, scale: 6 }),
+    paymentMethod: text('payment_method'),
+    paymentStatus: text('payment_status').notNull().default('unpaid'),
+    cardLast4: text('card_last4'),
+    paidAt: timestamp('paid_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -366,8 +379,48 @@ export const orders = pgTable(
       table.userId,
       table.checkoutKey,
     ),
+    check(
+      'orders_payment_status_check',
+      sql`${table.paymentStatus} IN ('unpaid', 'paid', 'refunded')`,
+    ),
+    check(
+      'orders_payment_method_check',
+      sql`${table.paymentMethod} IS NULL OR ${table.paymentMethod} IN ('card', 'sbp', 'cash')`,
+    ),
+    check(
+      'orders_delivery_method_check',
+      sql`${table.deliveryMethod} IS NULL OR ${table.deliveryMethod} IN ('courier', 'pickup')`,
+    ),
   ],
 );
+
+export const deliveryAddresses = pgTable(
+  'delivery_addresses',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    label: text('label').notNull(),
+    address: text('address').notNull(),
+    lat: numeric('lat', { precision: 9, scale: 6 }).notNull(),
+    lng: numeric('lng', { precision: 9, scale: 6 }).notNull(),
+    isDefault: boolean('is_default').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index('delivery_addresses_user_id_idx').on(table.userId),
+    uniqueIndex('delivery_addresses_one_default')
+      .on(table.userId)
+      .where(sql`${table.isDefault}`),
+    check(
+      'delivery_addresses_coordinates_check',
+      sql`${table.lat} BETWEEN -90 AND 90 AND ${table.lng} BETWEEN -180 AND 180`,
+    ),
+  ],
+).enableRLS();
 
 export const orderItems = pgTable(
   'order_items',
@@ -467,6 +520,62 @@ export const ratings = pgTable(
   ],
 );
 
+// Photos attached to a review. Uploads follow the product image flow: a
+// pending row reserves cleanup before the storage call, then becomes ready.
+export const ratingImages = pgTable(
+  'rating_images',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    ratingId: uuid('rating_id')
+      .notNull()
+      .references(() => ratings.id, { onDelete: 'cascade' }),
+    bucket: text('bucket').notNull(),
+    path: text('path').notNull().unique(),
+    url: text('url').notNull(),
+    status: text('status').notNull().default('pending'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index('rating_images_rating_id_idx').on(table.ratingId),
+    check(
+      'rating_images_status_check',
+      sql`${table.status} IN ('pending', 'ready')`,
+    ),
+  ],
+).enableRLS();
+
+// Buyer questions about a product, answered by the product's seller.
+export const productQuestions = pgTable(
+  'product_questions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    question: text('question').notNull(),
+    answer: text('answer'),
+    answeredAt: timestamp('answered_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index('product_questions_product_id_idx').on(
+      table.productId,
+      table.createdAt,
+    ),
+    check(
+      'product_questions_answer_pair',
+      sql`(${table.answer} IS NULL) = (${table.answeredAt} IS NULL)`,
+    ),
+  ],
+).enableRLS();
+
 export const banners = pgTable(
   'banners',
   {
@@ -523,5 +632,6 @@ export type NewBrand = typeof brands.$inferInsert;
 export type Attribute = typeof attributes.$inferSelect;
 export type NewAttribute = typeof attributes.$inferInsert;
 export type ProductAttributeValue = typeof productAttributeValues.$inferSelect;
+export type DeliveryAddress = typeof deliveryAddresses.$inferSelect;
 export type Banner = typeof banners.$inferSelect;
 export type NewBanner = typeof banners.$inferInsert;

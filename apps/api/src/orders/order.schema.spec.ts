@@ -22,6 +22,33 @@ describe('Order input', () => {
     );
   });
 
+  it('accepts delivery and test payment details without card numbers', () => {
+    const delivery = {
+      method: 'courier',
+      address: 'Moscow, Tverskaya street 1',
+      lat: 55.757,
+      lng: 37.615,
+    };
+    expect(
+      checkoutBodySchema.parse({
+        delivery,
+        payment: { method: 'card', cardLast4: '4242' },
+      }).payment,
+    ).toEqual({ method: 'card', cardLast4: '4242' });
+    expect(
+      checkoutBodySchema.safeParse({
+        payment: { method: 'card', cardNumber: '4242424242424242' },
+      }).success,
+    ).toBe(false);
+    expect(
+      checkoutBodySchema.safeParse({ payment: { method: 'crypto' } }).success,
+    ).toBe(false);
+    expect(
+      checkoutBodySchema.safeParse({ delivery: { ...delivery, lat: 200 } })
+        .success,
+    ).toBe(false);
+  });
+
   it('permits cancellation but no payment or other status changes', () => {
     expect(cancelOrderSchema.parse({ status: 'cancelled' })).toEqual({
       status: 'cancelled',

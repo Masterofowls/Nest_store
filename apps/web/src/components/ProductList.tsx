@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGetProductFeedQuery } from "@/shared/api/baseApi";
 import ProductTile from "./ProductTile";
 
-const productPageSize = 10;
+const productPageSize = 18;
 
 type ProductListProps = {
     title?: string;
@@ -22,10 +22,35 @@ export default function ProductList({ title = "Products" }: ProductListProps) {
     // A short page means the feed reached the end.
     const loadedAll =
         products !== undefined && products.length < page * productPageSize;
+    const sentinelRef = useRef<HTMLDivElement>(null);
+    const canLoadMore =
+        products !== undefined &&
+        products.length > 0 &&
+        !loadedAll &&
+        !isError &&
+        !isFetching;
+
+    // The next page loads as the end of the list comes into view; the button
+    // stays for keyboard users and browsers without IntersectionObserver.
+    useEffect(() => {
+        const sentinel = sentinelRef.current;
+        if (!sentinel || !canLoadMore || !("IntersectionObserver" in window))
+            return;
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (entries.some((entry) => entry.isIntersecting)) {
+                    setPage((current) => current + 1);
+                }
+            },
+            { rootMargin: "600px 0px" },
+        );
+        observer.observe(sentinel);
+        return () => observer.disconnect();
+    }, [canLoadMore]);
 
     return (
         <section aria-labelledby="product-list-heading">
-            <h2 id="product-list-heading" className="mb-6">
+            <h2 id="product-list-heading" className="mb-4">
                 {title}
             </h2>
             {isLoading && <output>Loading products...</output>}
@@ -33,7 +58,7 @@ export default function ProductList({ title = "Products" }: ProductListProps) {
                 <p>No products found.</p>
             )}
             {products && products.length > 0 && (
-                <ul className="grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
+                <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                     {products.map((product, index) => (
                         <li className="min-w-0" key={product.id}>
                             <ProductTile
@@ -54,7 +79,7 @@ export default function ProductList({ title = "Products" }: ProductListProps) {
                 </p>
             )}
             {products && products.length > 0 && !loadedAll && !isError && (
-                <div className="mt-12 flex justify-center">
+                <div ref={sentinelRef} className="mt-8 flex justify-center">
                     <button
                         className="min-w-60"
                         type="button"

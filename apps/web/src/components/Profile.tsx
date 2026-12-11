@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useGetCurrentUserQuery } from "@/shared/api/baseApi";
-import User from "./User";
+import AddressBook from "@/features/address/ui/AddressBook";
+import MyRatings from "./MyRatings";
+import ProfileCard from "./ProfileCard";
 import ViewHistory from "./ViewHistory";
 
 export default function Profile() {
@@ -26,10 +28,10 @@ export default function Profile() {
                     </button>
                 </p>
             ) : user ? (
-                <>
-                    <User user={user} />
+                <div className="grid gap-10">
+                    <ProfileCard user={user} />
                     <nav aria-label="Account pages">
-                        <ul className="my-4 flex flex-wrap gap-6">
+                        <ul className="flex flex-wrap gap-6">
                             <li>
                                 <Link href="/orders">Orders</Link>
                             </li>
@@ -38,8 +40,10 @@ export default function Profile() {
                             </li>
                         </ul>
                     </nav>
+                    <AddressBook />
+                    <MyRatings />
                     <ViewHistory />
-                </>
+                </div>
             ) : (
                 <p>
                     <Link href="/login">Sign in</Link> to see your profile.
